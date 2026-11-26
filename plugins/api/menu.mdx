@@ -40,7 +40,7 @@ Gives your plugin its page in the PLUGINS section.
 <ParamField path="title" type="string" required>1 to 24 characters. It is the page's name in the section, and a widget's actions are matched to the page by it.</ParamField>
 <ParamField path="build" type="function" required>Called with `ui` each time the page is built.</ParamField>
 
-<Note>Needs `menu`. A plugin has one page: a second call raises an error. So do an empty or too long title, a title one of your panels has, and a `build` that is not a function. A page holds at most 160 widgets in one build. Each build is timed like any handler: a warning past 50 ms, stopped past 1000 ms (see [limits](/plugins/limits#time-for-one-call)).</Note>
+<Note>Needs `menu`. A plugin has one page: a second call raises an error. So do an empty or too long title, a title one of your panels has, and a `build` that is not a function. A page holds at most 160 widgets in one build. Each build is timed like any handler: a warning past 100 ms, stopped past 1000 ms (see [limits](/plugins/limits#time-for-one-call)).</Note>
 
 ### `reskate.menu.panel(title, build)`
 
@@ -450,12 +450,28 @@ The character room of the game menu's Skaters page: a plain, lit studio under ev
 - The menu's own pages are still there: hide them with [`reskate.hud.hide(true)`](/plugins/api/skater), and keep the input from them with a [screen](#full-screen-screens) of your own. Point the camera at the skater with [`reskate.camera.set`](/plugins/api/camera).
 - `leave` walks back: the game's menu closes, the room's skater and board come back, and your skater is drawn where it is again.
 
-### `reskate.room.open()`
+### `reskate.room.open(options)`
+
+<ParamField path="options.quiet" type="boolean" default="false">The game's own interface is not drawn while you have the room: its menu is walked and stays open, unseen. For a plugin that shows a screen of its own over the room. The interface comes back when you leave.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the walk there started (or goes on already).</ResponseField>
 <ResponseField name="why" type="string">`"<plugin> has the character room"` while another plugin has it, or `"not while a throwdown runs"`.</ResponseField>
 
 <Note>Needs the `room` permission. One plugin has the room at a time. When your plugin stops, it leaves the room.</Note>
+
+### `reskate.room.show(on, options)`
+
+Shows the room's set and lights without the game's menu: nothing of the menu opens, and the player keeps your screen. The game lights the room fully while the camera is inside it, so put your camera there ([`reskate.camera.set`](/plugins/api/camera)). Your skater is drawn on the room's floor, as with `open`, unless `options.skater` is `false` (a room for something else: a vehicle, an object). `show(false)` takes the set away again.
+
+<ParamField path="on" type="boolean" required>Whether the room is shown.</ParamField>
+<ParamField path="options.skater" type="boolean" default="true">Whether your skater is drawn in the room.</ParamField>
+<ResponseField name="ok" type="boolean">`true`, or `false` and why: `"<plugin> has the character room"` or `"not while a throwdown runs"`.</ResponseField>
+
+<Note>Needs the `room` permission. The set shows a moment after the first call on a map. When your plugin stops, the set is taken away.</Note>
+
+### `reskate.room.place()`
+
+<ResponseField name="position" type="vector">The spot on the room's floor where its skater stands. The room is the same place under every map.</ResponseField>
 
 ### `reskate.room.state()`
 

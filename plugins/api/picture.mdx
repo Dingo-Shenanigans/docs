@@ -1,0 +1,225 @@
+---
+title: "Picture"
+description: "reskate.picture: compose a picture from drawing steps and write it as a PNG file, such as a score card or a thumbnail."
+---
+
+`reskate.picture` makes a picture file. You give it a size and a list of drawing steps (a fill, a picture, a gradient, a polygon, a line of text), and it draws them in order and writes a PNG into your plugin's [data folder](/plugins/api/files#the-data-folder). Use it for a picture that has to exist as a file: a score card to share, a thumbnail for something the player saved, a label you draw again later with [`d:image`](/plugins/api/overlay).
+
+To draw on the screen each frame, use the [overlay](/plugins/api/overlay) instead.
+
+`reskate.picture.make` needs the `files` [permission](/plugins/permissions), because it writes a file. `text_width` and `size` need none for files of your own package. A dedicated server draws no pictures: `make` returns `false` and `"unavailable here"`.
+
+## Coordinates and colours
+
+Positions and sizes are in pixels. `x` grows to the right and `y` grows down, from the top left of the canvas. Fractions are fine. Every number must be finite and within a million of 0.
+
+A colour is `{r, g, b, a}`, each from 0 to 1. Leave `a` out for 1. A colour goes over what is under it: `out = under * (1 - a) + colour * a`.
+
+The canvas starts black. The file is always opaque.
+
+## Pictures and fonts
+
+A step names a picture by a string:
+
+- a `.png` or `.jpg` file of your package, by its path there: `"art/paper.png"`;
+- `"data:"` and a path in your data folder: `"data:shots/run.jpg"`. A [folder beside the game](/plugins/api/files#folders-beside-the-game) works too: `"data:My Routes:maps/park.png"`.
+
+A picture is a PNG or a JPEG of at most 16 MB and 4096 x 4096 pixels. A picture that is not there, or cannot be read, is not an error: its step draws nothing.
+
+A text step names a font by its path in your package: a `.ttf` or `.otf` file of at most 8 MB. Windows reads the font. A font that cannot be read draws nothing.
+
+A path that leads outside your package or your data folder raises an error.
+
+### `reskate.picture.make(path, width, height, steps, fn)`
+
+Draws the steps and writes the picture as a PNG, in place of any file there. The folders the path names are made.
+
+Drawing takes time: about 5 ms for a small picture of plain shapes, and tens of milliseconds once a photo is in it. ReSkate draws it off the game's thread, so the call returns at once and `fn` hears how it went in a later tick.
+
+<ParamField path="path" type="string" required>The file's path in the data folder, as [`reskate.files`](/plugins/api/files#paths) takes one. It must end in `.png`.</ParamField>
+<ParamField path="width" type="number" required>The picture's width in pixels: a whole number from 1 to 2048.</ParamField>
+<ParamField path="height" type="number" required>Its height, the same way.</ParamField>
+<ParamField path="steps" type="table" required>A list of [steps](#steps), drawn in order. At most 256, a layer's own steps included.</ParamField>
+<ParamField path="fn" type="function">Called as `fn(ok, why)` once the file is written or cannot be: `true`, or `false` and why.</ParamField>
+
+<ResponseField name="started" type="boolean">True when ReSkate started drawing it.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"more than 4 pictures in a second"`, `"it draws 8 pictures already"`, `"a folder is there"`, `"the folder holds 50000 files already"` (for a new file only), `"the folder cannot be made"` or `"unavailable here"`.</ResponseField>
+
+`fn`'s `why` is `"the file cannot be written"`, `"there is not enough memory for it"`, `"the picture could not be encoded"` or `"it could not be drawn"`.
+
+ReSkate writes the picture to a file beside it first (its name ends in `.tmp`), then puts it in place. A picture that fails leaves the file as it was. A picture still being drawn when your plugin unloads is written all the same, and its `fn` is not called.
+
+A step that is not one of those below, a number that is not finite, or a list past its limits raises an error, and nothing is drawn.
+
+<Note>Needs the `files` permission. At most 4 a second and 8 being drawn at once. Each call also counts as one of the 2000 file calls a second.</Note>
+
+## Steps
+
+A step is a table with a `kind`. Steps are drawn in the order you list them, each over the ones before.
+
+### `fill`
+
+<ParamField path="colour" type="table" required>The colour, over the whole canvas.</ParamField>
+
+```lua
+{kind = "fill", colour = {0.05, 0.05, 0.08}}
+```
+
+### `tile`
+
+A picture repeated over the whole canvas from the top left, over what is under it by the picture's own alpha.
+
+<ParamField path="picture" type="string" required>The [picture](#pictures-and-fonts).</ParamField>
+<ParamField path="texel" type="number" default="1">How many canvas pixels one pixel of the picture takes. It must be more than 0. The picture is not smoothed: at 4, each of its pixels is a square of 4 x 4.</ParamField>
+
+```lua
+{kind = "tile", picture = "art/paper.png", texel = 4}
+```
+
+### `image`
+
+A picture stretched over a box, smoothly. The box may hang off the canvas.
+
+<ParamField path="picture" type="string" required>The [picture](#pictures-and-fonts).</ParamField>
+<ParamField path="x, y" type="number" required>The box's top left.</ParamField>
+<ParamField path="w, h" type="number" required>The box's width and height. A box with no width or no height draws nothing.</ParamField>
+<ParamField path="alpha" type="number" default="1">From 0 to 1: how much of the picture shows, on top of its own alpha.</ParamField>
+
+With `fit = "cover"` in place of the box, the picture fills the canvas and keeps its shape. It is scaled by the larger of `width / picture width` and `height / picture height`, and what hangs over is cut off.
+
+<ParamField path="fit" type="string">`"cover"`. Leave `x`, `y`, `w` and `h` out.</ParamField>
+<ParamField path="focus" type="number" default="0.5">From 0 to 1: which part of a picture that is too wide shows. 0 is its left edge, 1 its right edge. A picture that is too tall is always centred.</ParamField>
+
+```lua
+{kind = "image", picture = "data:shots/run.jpg", fit = "cover", focus = 0.3}
+{kind = "image", picture = "art/badge.png", x = 16, y = 16, w = 64, h = 64, alpha = 0.8}
+```
+
+### `gradient`
+
+A colour over every row from `y0` to `y1`, across the whole width, its alpha going evenly from `a0` to `a1`. Use it to darken the bottom of a photo under a caption.
+
+<ParamField path="y0, y1" type="number" required>The first row and the row it stops before. `y1` must be more than `y0`, or nothing is drawn.</ParamField>
+<ParamField path="colour" type="table" required>`{r, g, b}`. Its `a` is not used.</ParamField>
+<ParamField path="a0, a1" type="number" required>The alpha at `y0` and at `y1`, each from 0 to 1.</ParamField>
+
+```lua
+{kind = "gradient", y0 = 100, y1 = 200, colour = {0, 0, 0}, a0 = 0, a1 = 0.8}
+```
+
+### `poly`
+
+A closed polygon. Its edges are smoothed. It is filled even-odd: where its outline goes round an area twice, that area is left open, so one polygon can have a hole.
+
+<ParamField path="points" type="table" required>A list of at least 3 points, each `{x, y}`. The last joins the first. At most 20,000 points in all the polygons of one picture.</ParamField>
+<ParamField path="colour" type="table">The fill. Required unless you give a `picture`.</ParamField>
+<ParamField path="picture" type="string">A [picture](#pictures-and-fonts) to fill it with, tiled from the top left of the canvas (or of the layer) as [`tile`](#tile) does. When the picture cannot be read, the polygon is filled with `colour`, or not drawn without one.</ParamField>
+<ParamField path="texel" type="number" default="1">As for `tile`.</ParamField>
+
+```lua
+{kind = "poly", points = {{40, 200}, {90, 60}, {200, 80}, {210, 190}}, colour = {1, 0.8, 0, 0.9}}
+```
+
+### `text`
+
+One line of text.
+
+<ParamField path="font" type="string" required>The [font](#pictures-and-fonts).</ParamField>
+<ParamField path="text" type="string" required>UTF-8, at most 512 bytes. A line break or a tab counts as a space.</ParamField>
+<ParamField path="size" type="number" required>The font's size in pixels: more than 0 and at most 4096.</ParamField>
+<ParamField path="x" type="number" required>Where the line starts, centres or ends, by `align`.</ParamField>
+<ParamField path="y" type="number" required>The line's baseline: the line the letters stand on.</ParamField>
+<ParamField path="colour" type="table" required>The text's colour.</ParamField>
+<ParamField path="align" type="string" default="left">`"left"`: the line starts at `x`. `"center"`: it is centred on `x`. `"right"`: it ends at `x`.</ParamField>
+
+```lua
+{kind = "text", font = "fonts/digits.otf", text = "12,340", size = 64, x = 580, y = 130, colour = {1, 1, 1}, align = "right"}
+```
+
+### `layer`
+
+A surface of its own that you draw on, then lay over the canvas at an angle. Use it for anything that sits on a slant: a label, a stamp, a strip of tape with a word on it.
+
+<ParamField path="w, h" type="number" required>The layer's size in pixels: whole numbers from 1 to 4096. It starts clear.</ParamField>
+<ParamField path="steps" type="table" required>`poly` and `text` steps, drawn on the layer in the layer's own pixels, from its top left. A layer cannot hold another layer.</ParamField>
+<ParamField path="cx, cy" type="number" required>Where on the canvas the layer's middle goes.</ParamField>
+<ParamField path="angle" type="number" default="0">Radians to turn it about its middle. A positive angle turns it clockwise as you look at it.</ParamField>
+
+```lua
+{kind = "layer", w = 240, h = 60, cx = 300, cy = 40, angle = math.rad(-4), steps = {
+    {kind = "poly", points = {{0, 4}, {240, 0}, {236, 60}, {4, 56}}, colour = {1, 0.85, 0.2}},
+    {kind = "text", font = "fonts/label.ttf", text = "NEW BEST", size = 32, x = 120, y = 42, colour = {0, 0, 0}, align = "center"},
+}}
+```
+
+### `reskate.picture.text_width(font, text, size)`
+
+How wide a line of text is, in pixels. It is the same measure a `text` step uses for `align`, so you can set one text beside another, or pick a size that fits.
+
+<ParamField path="font" type="string" required>The [font](#pictures-and-fonts).</ParamField>
+<ParamField path="text" type="string" required>At most 512 bytes.</ParamField>
+<ParamField path="size" type="number" required>The font's size in pixels: more than 0 and at most 4096.</ParamField>
+
+<ResponseField name="width" type="number or nil">The line's width in pixels, with any spaces at its end.</ResponseField>
+<ResponseField name="why" type="string">With `nil`: `"the font cannot be read"`.</ResponseField>
+
+```lua
+-- The largest size, up to 64, at which a name fits in 400 pixels.
+local size = 64
+while size > 12 and reskate.picture.text_width("fonts/label.ttf", name, size) > 400 do size -= 2 end
+```
+
+<Note>Needs no permission. ReSkate keeps a font once it has read it, so measuring again is cheap.</Note>
+
+### `reskate.picture.size(picture)`
+
+A picture's size, read from its file.
+
+<ParamField path="picture" type="string" required>The [picture](#pictures-and-fonts): a file of your package, or `"data:"` and one of your data folder.</ParamField>
+
+<ResponseField name="width" type="number or nil">Its width in pixels.</ResponseField>
+<ResponseField name="height" type="number">Its height in pixels.</ResponseField>
+<ResponseField name="why" type="string">With `nil`, in place of the height: `"it is not a PNG or JPG of at most 4096 x 4096 pixels"`. A file that is not there says the same.</ResponseField>
+
+```lua
+local w, h = reskate.picture.size("data:shots/run.jpg")
+if w then reskate.log(("the shot is %d x %d"):format(w, h)) end
+```
+
+<Note>A picture of your package needs no permission. A `"data:"` picture needs `files`, and counts as a file call.</Note>
+
+## Example: a score card
+
+A card 600 pixels wide and 200 high: a dark background that lightens towards the bottom, the score against the right edge, a caption set to the left of the score by the score's own width, and a label on a slant in the corner.
+
+```lua
+local font = "fonts/digits.otf"
+
+local function score_card(score, caption, done)
+    local number = tostring(score)
+    local wide = reskate.picture.text_width(font, number, 64) or 0
+    return reskate.picture.make("cards/score.png", 600, 200, {
+        {kind = "fill", colour = {0.05, 0.05, 0.08}},
+        {kind = "gradient", y0 = 100, y1 = 200, colour = {1, 1, 1}, a0 = 0, a1 = 0.15},
+        {kind = "text", font = font, text = number, size = 64, x = 580, y = 130, colour = {1, 1, 1}, align = "right"},
+        {kind = "text", font = font, text = caption, size = 20, x = 580 - wide - 16, y = 130, colour = {1, 1, 1, 0.6}, align = "right"},
+        {kind = "layer", w = 160, h = 40, cx = 90, cy = 36, angle = math.rad(-6), steps = {
+            {kind = "poly", points = {{0, 3}, {160, 0}, {157, 40}, {3, 37}}, colour = {1, 0.85, 0.2}},
+            {kind = "text", font = font, text = "NEW BEST", size = 22, x = 80, y = 28, colour = {0, 0, 0}, align = "center"},
+        }},
+    }, done)
+end
+
+local started, why = score_card(12340, "BEST RUN", function(ok, said)
+    if ok then
+        reskate.ui.toast("Saved your score card")
+    else
+        reskate.log("the score card was not saved: " .. said, "warn")
+    end
+end)
+if not started then reskate.log("the score card was not started: " .. why, "warn") end
+```
+
+Once `fn` says the file is there, you can show it with `d:image("data:cards/score.png", ...)`, or open its folder for the player with [`reskate.files.reveal`](/plugins/api/files).
+
+<Note>Needs the `files` permission (and `overlay` for the example's toast).</Note>

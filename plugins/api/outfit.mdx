@@ -33,7 +33,7 @@ Puts `item` in `slot`, over the skater's outfit. The item is put on within a sec
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when the slot is taken for the item.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"only tattoo, moles, eyewear and hand wear slots"`, `"<plugin> has that slot"`, `"the paid items are not known yet; try again in a moment"`, `"that is a paid store item"`, `"a placement is at most 8 finite numbers"` or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"only tattoo, moles, eyewear and hand wear slots"`, `"<plugin> has that slot"`, `"the paid items are not known yet; try again in a moment"`, `"that is a paid store item"`, `"a placement is at most 8 finite numbers"` or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 -- "my_design" stands for the end of an installed item's name.
@@ -47,7 +47,7 @@ end
 A slot or item name that is too long, more than 8 placement numbers, or a placement that is not numbers raises an error. Everything else the game decides returns `false` and why.
 
 <Note>
-Needs the `outfit` permission. Shares the budget of 4 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `animation.play` and `board.toss`.
+Needs the `outfit` permission. Shares the budget of 20 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `animation.play` and `board.toss`.
 </Note>
 
 ### `reskate.outfit.clear(slot)`
@@ -159,7 +159,7 @@ Not every item loads from every slot: a top in the left hand's slot leaves the s
 <ParamField path="items" type="table">Items' names, as `find` and an item grid's keys give them, in the order they go on: at most 32, each at most 200 characters. It replaces your plugin's list. `nil` or `{}` takes them all off.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the list is taken.</ResponseField>
-<ResponseField name="why" type="string">With `false`: `"<item> is a paid store item"` for an item sold in the game's store, whoever owns it; `"the paid items are not known yet; try again in a moment"`; or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"<item> is a paid store item"` for an item sold in the game's store, whoever owns it; `"the paid items are not known yet; try again in a moment"`; or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 reskate.outfit.on_top({"chain_gold_thin", "ring_silver_left", "ring_silver_right"})
@@ -213,7 +213,7 @@ What stands in, or `nil` to give the choice back to the game's defaults.
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when your choice is set (or given back).</ResponseField>
-<ResponseField name="why" type="string">With `false`: `"\"<plugin>\" chooses the stand-ins already"` while another plugin holds the choice, or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"\"<plugin>\" chooses the stand-ins already"` while another plugin holds the choice, or `"asked more than 20 times in a second"`.</ResponseField>
 
 `"random"` picks from the player's whole outfit, the slot and the missing item as well as the seed. A player keeps the same stand-ins for as long as they wear the same outfit, so nothing flickers each time they put it on again, and different players and slots get different ones. Each PC with the same plugin, the same seed and the same items installed picks the same.
 

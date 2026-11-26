@@ -56,7 +56,7 @@ Most functions take a last, optional style table. Every field is optional.
 | `rounding` | number | `0` | Corner radius of rectangles and screen pictures, 0 to 200, in pixels at 1080 lines. |
 | `align` | string | `"left"` | Text: `"left"`, `"centre"` (or `"center"`) or `"right"` of its point. |
 | `shadow` | boolean | `true` | Text: a dark shadow under it. |
-| `font` | string | `"bold"` | Text: one of the ReSkate menus' fonts, `"bold"`, `"body"`, `"heading"`, `"title"` or `"title_large"` (the brushed page titles' face, made for large sizes). |
+| `font` | string | `"bold"` | Text: one of the ReSkate menus' fonts, `"bold"`, `"body"`, `"heading"`, `"title"` or `"title_large"` (the brushed page titles' face, made for large sizes), or a font file of your own mod, such as `"fonts/Digits.otf"`: see [your own fonts](#your-own-fonts). |
 | `wrap` | number | `0` | Text: wrapped onto more lines at this width, 0 to 10000, in pixels at 1080 lines, from its point as the top left. 0 keeps it on one line. |
 | `uv` | table | `{0, 0, 1, 1}` | Pictures: the part of the picture drawn, `{u0, v0, u1, v1}`, each 0 to 1. |
 
@@ -66,6 +66,47 @@ A `size`, `thickness` or `rounding` out of its range is brought into it. A colou
 local panel = {colour = "#000000a0", fill = true, rounding = 6}
 local title = {colour = 0x5ECDFAFF, size = 26, shadow = false, font = "heading"}
 ```
+
+### Your own fonts
+
+Text can be drawn in a font your mod ships: a scoreboard in a seven-segment face, a HUD in a face of its own. List the font file in the manifest's [`fonts`](/plugins/manifest#fonts), then name it as a style's `font` by the same path:
+
+```json
+{
+    "api": 1,
+    "entry": "plugin/main.lua",
+    "permissions": ["overlay"],
+    "fonts": ["fonts/Digits.otf"]
+}
+```
+
+```lua
+local digits = {font = "fonts/Digits.otf", size = 40, align = "right", colour = "#ffd23c"}
+local names = {font = "body", size = 22}
+
+reskate.on("draw", function(d)
+    -- A column as wide as the longest score, so every name starts at the same place beside it.
+    local column = 0
+    for _, row in scores do
+        column = math.max(column, d:measure(tostring(row.points), digits).x)
+    end
+    for i, row in scores do
+        local y = 80 + i * 48
+        d:text(vector.create(60 + column, y, 0), tostring(row.points), digits)
+        d:text(vector.create(76 + column, y + 12, 0), row.name, names)
+    end
+end)
+```
+
+A font of your own works wherever a style takes `font`: `d:text`, `d:world_text`, `d:measure` and `d:glyph`. It behaves as the menus' fonts do. `size` is a line's height in pixels at 1080 lines, `wrap` and `align` do what they do for any text, and text drawn between a `d:mark()` and its `d:adjust` is turned, moved and faded with the rest.
+
+- **Characters the font lacks** are drawn in `"body"`, and measured that way, so a player's name with an accent or in another script still shows beside a face that has only digits.
+- **Width.** A text is as wide as its characters' advances, one after the other, with no kerning. `d:measure` and `d:glyph` answer from the font's own metrics, which is also what places each character when it is drawn.
+- **The first frame or two.** A character's shape is made in the background the first time it is drawn at a size, and until it is ready that character is drawn in `"body"`, in the same place and the same width. Nothing moves when it arrives. Each size starts with its digits (and all of ASCII up to 64 pixels), so a counter does not flicker as new digits come up.
+- **A path the manifest does not list** raises `a font file is named in the manifest's "fonts" first`, whether or not the file is in your mod.
+- **A file Windows cannot read as a font** does not stop the plugin: text in it is drawn and measured in `"body"`, and the log says so once, `the font <path> cannot be read: text in it is drawn in "body"`.
+
+ReSkate hands a plugin's font file to Windows to read and never parses it itself. The shapes of the characters are kept as pictures on the graphics card, at most 64 MB of them for all plugins together: see [limits](/plugins/limits#limits-on-what-a-plugin-draws-and-sends).
 
 ## Screen shapes
 
@@ -120,10 +161,10 @@ d:circle(vector.create(screen.x / 2, screen.y / 2, 0), 4, {fill = true})
 
 ### `d:poly(points, style)`
 
-A closed polygon through 3 to 64 points. A filled polygon must be convex to fill as you expect.
+A polygon through 3 to 64 points. A filled polygon must be convex to fill as you expect.
 
 <ParamField path="points" type="table" required>A list of 3 to 64 vectors, in pixels.</ParamField>
-<ParamField path="style" type="table">`colour`, `fill`, `thickness`.</ParamField>
+<ParamField path="style" type="table">`colour`, `fill`, `thickness`; and `closed`: `false` leaves an outline open, a line through the points that does not go back to the first (a chart's line, an arc). A filled polygon is always closed.</ParamField>
 
 ```lua
 d:poly({vector.create(100, 100, 0), vector.create(140, 160, 0), vector.create(60, 160, 0)}, {colour = "#ff4040", fill = true})
@@ -150,7 +191,7 @@ A list of fewer than four colours raises an error. A gradient takes no style: it
 
 A picture from your package, stretched to the rectangle.
 
-<ParamField path="path" type="string" required>A `.png` or `.jpg` (`.jpeg`) file in your package, at most 200 characters. See [package paths](/plugins/api/package).</ParamField>
+<ParamField path="path" type="string" required>A `.png` or `.jpg` (`.jpeg`) file in your package, at most 200 characters. See [package paths](/plugins/api/package). Or `"data:"` and a path in your [data folder](/plugins/api/files), such as `"data:covers/mine.png"`, for a picture your plugin wrote or downloaded: it needs the `files` permission too, nothing is drawn while there is no such file, and a file written again is drawn again within half a second.</ParamField>
 <ParamField path="top_left" type="vector" required>Pixels.</ParamField>
 <ParamField path="bottom_right" type="vector" required>Pixels.</ParamField>
 <ParamField path="style" type="table">`colour` tints it (white draws it as it is), `rounding` rounds its corners, `uv` picks part of it.</ParamField>
@@ -162,7 +203,7 @@ d:image("icons/badge.png", vector.create(60, 220, 0), vector.create(188, 348, 0)
 d:image("icons/sheet.png", vector.create(20, 20, 0), vector.create(52, 52, 0), {uv = {0, 0, 0.125, 0.125}})
 ```
 
-A picture is loaded the first time you draw it, and shows a few frames later. A picture file is at most 2 MB and 512 x 512 pixels; one larger, or one that is not a PNG or JPG inside, is not drawn, and a warning is logged. The overlay holds at most 32 pictures at once for all plugins together: a picture not drawn for 2 seconds makes room for a new one, and a new one finds no room while 32 others are being drawn.
+A picture is loaded the first time you draw it, and shows a few frames later. A picture file is at most 16 MB and 4096 x 4096 pixels (2 MB and 512 x 512 up to ReSkate 2.1.5); one larger, or one that is not a PNG or JPG inside, is not drawn, and a warning is logged. The overlay knows at most 256 pictures at once for all plugins together and draws at most 94 of them at a time (32 and 14 up to 2.1.5), holding at most 768 MB of them on the graphics card: a picture not drawn for 2 seconds makes room for a new one, and a new one finds no room while the others are all being drawn.
 
 ### `d:game_image(name, top_left, bottom_right, style)`
 
@@ -347,13 +388,71 @@ end
 d:clip()
 ```
 
+### `d:mesh(corners, triangles, style)`
+
+Triangles of your own, for a shape no other call draws: a torn edge, a ribbon, a needle, a picture cut to a shape.
+
+<ParamField path="corners" type="table" required>A flat list of numbers, five a corner: `x`, `y` (the window's pixels), `u`, `v` (the corner's place in the picture, 0 to 1; any number without a picture) and its colour as `0xRRGGBBAA`. 3 to 8192 corners.</ParamField>
+<ParamField path="triangles" type="table" required>A flat list of corner numbers from 1, three a triangle. 1 to 16384 triangles.</ParamField>
+<ParamField path="style" type="table">`image`: a picture, as `d:image` takes one, drawn through the corners' `u` and `v` and tinted by their colours. Without it the triangles are their colours alone, shaded from corner to corner.</ParamField>
+
+```lua
+-- A compass needle: red half, white half.
+d:mesh({100, 100, 0, 0, 0xff3030ff,  110, 140, 0, 0, 0xff3030ff,  90, 140, 0, 0, 0xff3030ff,  100, 180, 0, 0, 0xffffffff},
+       {1, 2, 3,  2, 4, 3})
+-- A picture cut to a triangle.
+d:mesh({0, 0, 0, 0, 0xffffffff,  64, 0, 1, 0, 0xffffffff,  32, 64, 0.5, 1, 0xffffffff}, {1, 2, 3}, {image = "icons/flag.png"})
+```
+
+A mesh is one shape. A frame's meshes hold at most 200,000 corners together; the rest are left out, with a warning.
+
+### `d:mark()` and `d:adjust(mark, options)`
+
+`d:mark()` notes a place in this frame's drawing and returns its number. `d:adjust` then changes everything drawn since that mark, all at once: for a label on a slant, a card that slides in as it fades in, a list that fades at the ends of its box instead of cutting its rows.
+
+<ParamField path="mark" type="number" required>A mark of this frame.</ParamField>
+<ParamField path="options" type="table" required>
+<Expandable title="fields">
+<ParamField path="rotate" type="number">Radians to turn it, clockwise on the screen. Needs `about`.</ParamField>
+<ParamField path="about" type="vector">The point it turns round, in pixels.</ParamField>
+<ParamField path="offset" type="vector">Pixels to move it by, after the turn.</ParamField>
+<ParamField path="alpha" type="number">0 to 1: its opacity is multiplied by this.</ParamField>
+<ParamField path="fade" type="table">`{top, bottom, band, taller}`: fades it out towards a top edge and a bottom edge (each the window's `y`; leave one out for none) over `band` pixels at 1080 lines (18 when left out). Shapes taller than `taller` pixels at 1080 lines are left as they are, so a sheet behind a whole list does not fade with its rows.</ParamField>
+</Expandable>
+</ParamField>
+
+```lua
+local label = d:mark()
+d:rect(vector.create(200, 200, 0), vector.create(300, 230, 0), {colour = "#e8e2d0", fill = true})
+d:text(vector.create(212, 204, 0), "SALE", {colour = "#101010", shadow = false})
+d:adjust(label, {rotate = math.rad(-4), about = vector.create(250, 215, 0)})
+```
+
+Marks need not nest: an `adjust` changes what was drawn since its mark, whatever other marks lie between. A clip box is not turned or moved with what was drawn in it. At most 4096 marks a frame. A number that is not a mark of this frame, an `alpha` outside 0 to 1, or a `rotate` without `about` raises an error.
+
 ## Measuring
+
+### `d:glyph(character, style)`
+
+How one character is drawn, for setting type by a letter's own shape: a label centred on its capitals, letters set round a circle.
+
+<ParamField path="character" type="string" required>One character.</ParamField>
+<ParamField path="style" type="table">`size` and `font`.</ParamField>
+
+<ResponseField name="glyph" type="table or nil">`advance` (how far the next character starts after it), and `left`, `top`, `right`, `bottom`: its drawn box from the text's top left, all in the window's pixels. A character past ASCII has an advance and a box of zeros. `nil` before the overlay has drawn its first frame (in a [font of your own](#your-own-fonts), only for a character the font lacks).</ResponseField>
+
+```lua
+local style = {font = "heading", size = 40}
+local h = d:glyph("H", style)
+-- The capitals' middle, to centre a label on its letters and not on its line.
+local middle = h and (h.top + h.bottom) / 2 or 20
+```
 
 ### `d:measure(text, style)`
 
 How wide and tall a text is drawn, for laying out boxes and columns.
 
-<ParamField path="text" type="string" required>At most 500 characters.</ParamField>
+<ParamField path="text" type="string" required>At most 500 characters, as UTF-8: accented and Cyrillic letters are measured as they are drawn.</ParamField>
 <ParamField path="style" type="table">`size`, `font` and `wrap`, as `d:text` takes them.</ParamField>
 
 <ResponseField name="size" type="vector">`x` its width and `y` its height, in the window's pixels (the size scaled to the window, as it is drawn); `z` is 0. A wrapped text is as tall as its lines.</ResponseField>
@@ -365,7 +464,7 @@ d:rough_rect(vector.create(60, 140, 0), vector.create(60 + w.x + 20, 176, 0), {c
 d:text(vector.create(70, 145, 0), "TRICKS", style)
 ```
 
-<Note>Before the overlay has drawn its first frame its fonts are not known, and the size is a guess.</Note>
+<Note>Before the overlay has drawn its first frame its fonts are not known, and the size is a guess. A [font of your own](#your-own-fonts) is measured from its file, so its size is right from the start, but for the characters it lacks, which are the `"body"` font's.</Note>
 
 ### `d:size()`
 
@@ -396,7 +495,7 @@ end
 ## Limits
 
 <Note>
-Needs `overlay`, for the `draw` event and every `d` function. In one tick a plugin draws at most 4000 shapes and 64 KB of text; the rest are left out, and a warning is logged at most once every 10 s, saying which of the two limits was hit. A plugin draws at most 32 different pictures from its package in all its life (each path counts once; the game's own pictures do not count); the next raises an error. A wrong argument raises an error: a position that is not a vector, text over 500 characters, a negative radius, a polygon of fewer than 3 or more than 64 points, a picture that is not a `.png` or `.jpg` file in the package, a game picture's name that is not one of the 14, a gradient without four colours, a halftone outside 1 to 64 dots each way, a `seed` that is not a whole number from 0.
+Needs `overlay`, for the `draw` event and every `d` function. In one tick a plugin draws at most 24,000 shapes and 512 KB of text (4000 and 64 KB up to ReSkate 2.1.5); the rest are left out, and a warning is logged at most once every 10 s, saying which of the two limits was hit. A plugin draws at most 4096 different pictures in all its life (32 up to 2.1.5; each path counts once; the game's own pictures do not count); the next raises an error. A wrong argument raises an error: a position that is not a vector, text over 500 characters, a negative radius, a polygon of fewer than 3 or more than 64 points, a picture that is not a `.png` or `.jpg` file in the package, a game picture's name that is not one of the 14, a gradient without four colours, a halftone outside 1 to 64 dots each way, a `seed` that is not a whole number from 0.
 </Note>
 
 ## Screen look
@@ -422,6 +521,7 @@ The look. Every effect is off unless you turn it on. `nil` ends your look.
 <ParamField path="tracking" type="boolean">A band of tearing that rolls up the picture in the first half second after the tape starts rolling (see `rolling`).</ParamField>
 <ParamField path="smear" type="boolean">Reds trail to the right.</ParamField>
 <ParamField path="iris" type="boolean">An auto-iris that lags the scene: blown out into the sun, murky into shade, for a moment.</ParamField>
+<ParamField path="tone" type="table">The picture by its brightness alone, between two colours: `dark` (a number, `0xRRGGBB`; black when not given) where the picture is black and `bright` (white when not given) where it is white. `curve` (0.2 to 5, default 1) bends the way between them: more than 1 holds the darks down. `noise` (0 to 1, default 0) lays a coarse noise over it that changes every frame. `{dark = 0x001000, bright = 0x80ff80, noise = 0.4}` is a night sight; `{dark = 0x101010, bright = 0x909090, curve = 1.4, noise = 0.3}` a cool grey picture to draw warm things over. The look is under everything the overlay draws, so your own shapes keep their colours.</ParamField>
 <ParamField path="rolling" type="number">Seconds since the tape started rolling, 0 or more. ReSkate keeps counting between your calls; a value that jumps by more than a quarter of a second starts a new roll. Nothing: not rolling.</ParamField>
 <ParamField path="text" type="table">Up to 5 lines burnt in: top left, top right, bottom left, then two lines bottom right. Each is at most 12 characters, or `nil` for none. Letters (shown in capitals), digits, spaces and `!"#$%&'()*+,-./:;<=>?@[\]^_`. `#` draws the record dot, and `[`, `=` and `]` a battery. The right-hand lines are right-aligned.</ParamField>
 </Expandable>

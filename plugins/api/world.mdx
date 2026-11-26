@@ -537,7 +537,7 @@ Makes, moves or changes one of your objects.
 <ParamField path="id" type="integer" required>Your number for the object: a whole number from 1 to 2147483647. Each plugin has its own ids.</ParamField>
 <ParamField path="blueprint" type="string" required>The world object blueprint's name, as the game's data names it, such as `"World/Props/Common/Construction/CMN_PRP_TrafficCone_01/CMN_PRP_TrafficCone_01"`. At most 200 characters.</ParamField>
 <ParamField path="transform" type="table" required>Where the object goes, in one of the forms above.</ParamField>
-<ParamField path="hidden" type="boolean" default="false">`true` keeps the object under its id but out of the world: it is taken away, and made again when you set it without `hidden`.</ParamField>
+<ParamField path="hidden" type="boolean" default="false">`true` keeps the object under its id but out of sight. One that is in the world stays in it, 2 km under where you put it, so it is back the same tick you set it without `hidden`; one with collision (`solid`) is taken out of the world and made again, which takes a few frames.</ParamField>
 <ParamField path="attach" type="table">
 Keeps the object on a joint of a skater, moved with it every frame: a camera in a hand, a hat on a head. The `transform` is then in the joint's frame: its position is along the joint's own axes, from the joint.
 <Expandable title="fields">
@@ -555,7 +555,7 @@ Keeps the object on a joint of a skater, moved with it every frame: a camera in 
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when ReSkate keeps the object. It is made over the next frames: use `status` to know when it is there.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"an object's blueprint is a name of 1 to 200 characters"`, `"an object's transform must be finite, within 100 km, each axis at most 200 long"`, `"at most 512 objects"`, `"the world holds as many objects as ReSkate keeps"`, or `"objects that are not solid or stand on the ground are unavailable for this game build"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"an object's blueprint is a name of 1 to 200 characters"`, `"an object's transform must be finite, within 100 km, each axis at most 200 long"`, `"at most 512 objects"` or `"the world holds as many objects as ReSkate keeps"` (both only up to ReSkate 2.1.4, which had those limits), or `"objects that are not solid or stand on the ground are unavailable for this game build"`.</ResponseField>
 
 ```lua
 -- A cone 4 m ahead of the skater, turned as the skater is.
@@ -575,7 +575,7 @@ reskate.entities.set(2, cone, {position = vector.create(0, 0.25, 0)}, false, {jo
 ```
 
 <Note>
-Needs the `world.entities` permission. An id that is not a whole number from 1, a blueprint longer than 200 characters, a `transform` that is not a table, a `matrix` that is not 16 numbers, a `scale` that is neither a number nor a vector, an axis that is not a vector, or an angle that is not finite raises an error. So does an `attach` that is not a table, a joint that is not a whole number from 0 to 394 or one of the five names, a `player` that is not a player's id, a `ground` outside 0 to 50, or an `options` that is not a table. A plugin keeps at most 512 objects, and ReSkate keeps at most 1024 for all plugins together. Moving or changing an object you already have does not count again.
+Needs the `world.entities` permission. An id that is not a whole number from 1, a blueprint longer than 200 characters, a `transform` that is not a table, a `matrix` that is not 16 numbers, a `scale` that is neither a number nor a vector, an axis that is not a vector, or an angle that is not finite raises an error. So does an `attach` that is not a table, a joint that is not a whole number from 0 to 394 or one of the five names, a `player` that is not a player's id, a `ground` outside 0 to 50, or an `options` that is not a table. A plugin keeps as many objects as you set (up to ReSkate 2.1.4 a plugin had at most 512, and all plugins together 1024: there a further one is refused with `"at most 512 objects"`). Moving or changing an object you already have does not count again.
 </Note>
 
 #### Objects on a joint
@@ -625,6 +625,31 @@ end
 ```
 
 <Note>Needs the `world.entities` permission.</Note>
+
+### `reskate.entities.piece(id, prefab, transform)`
+
+Places one of the game's own set pieces: a prefab with everything in it, such as the light rig the game's character menu is lit by, or one of its menu backdrops. Only your own player sees it. Use it to light a spot for a menu, a showroom or a photo, with nothing of the game's menu open.
+
+<ParamField path="id" type="number" required>Your own number for the piece, from 1. Pieces are numbered apart from `entities.set` objects.</ParamField>
+<ParamField path="prefab" type="string" required>The prefab's name. Only the game's light rigs (`lighting/prefabs/...`) and menu backdrops (`presentation/assets/prefabs/backgrounds/prefab_background_...`) are allowed.</ParamField>
+<ParamField path="transform" type="table" required>As for `entities.set`. A piece cannot be moved: give it another transform and it is made again there.</ParamField>
+<ResponseField name="ok" type="boolean">`true`, or `false` and why: the prefab is not an allowed one, or `"at most 8 set pieces at once"`.</ResponseField>
+
+```lua
+local floor = reskate.room.place()
+reskate.entities.piece(1, "presentation/assets/prefabs/backgrounds/prefab_background_cas", {position = floor})
+reskate.entities.piece(2, "lighting/prefabs/character/pf_lightrig_cas_character", {position = floor})
+```
+
+<Note>Needs the `world.sets` permission. A piece is made a moment after the call, and only on a map where the game has that prefab loaded. Pieces go when your plugin stops and on a map change.</Note>
+
+### `reskate.entities.piece_remove(id)`
+
+Takes the piece away.
+
+### `reskate.entities.piece_ready(id)`
+
+<ResponseField name="ready" type="boolean">Whether the piece is in the world now.</ResponseField>
 
 ### `reskate.entities.blueprints(start, meshes)`
 
@@ -757,14 +782,14 @@ Spawns AI skaters.
 <ParamField path="count" type="integer" default="1">1 to 8 at a time. Out of range raises an error.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the spawn was asked for.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"AI skaters are left out of sessions: the other players would never see them"`, `"at most 16 AI skaters"` or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"AI skaters are left out of sessions: the other players would never see them"`, `"at most 16 AI skaters"` or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 reskate.ai.spawn(4)
 ```
 
 <Note>
-Needs the `world.ai` permission. At most 16 AI skaters in the world. Shares the budget of 4 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `animation.play`, `board.toss` and `outfit.set`.
+Needs the `world.ai` permission. At most 16 AI skaters in the world. Shares the budget of 20 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `animation.play`, `board.toss` and `outfit.set`.
 </Note>
 
 ### `reskate.ai.clear()`

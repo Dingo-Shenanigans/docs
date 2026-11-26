@@ -105,7 +105,7 @@ reskate.on("tick", function()
 end)
 ```
 
-An effect lasts at most 10 minutes, then the game lets go of it. Let go of yours sooner. Handles of effects that ended, expired or were let go by the world are dropped from your plugin for you, and give back their room. When your plugin stops, reloads or fails, all its effects go.
+An effect lasts at most 10 minutes from when it was made or last moved, then the game lets go of it: one you keep moving stays. Let go of yours sooner. Handles of effects that ended, expired or were let go by the world are dropped from your plugin for you, and give back their room. When your plugin stops, reloads or fails, all its effects go.
 
 ## Making
 

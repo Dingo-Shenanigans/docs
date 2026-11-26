@@ -64,7 +64,7 @@ end
 
 ### `reskate.board.bones()`
 
-The local board's 16 bones as last drawn, each in its parent's frame. Only the board the local skater has now: after a map load, `nil` until that board is drawn.
+The local board's 16 bones as the game last had them when the board was drawn, each in its parent's frame: before anything a plugin holds on them (`set`, `mount`, `scale`), so a place worked out from them and handed back every tick does not go on top of itself. Only the board the local skater has now: after a map load, `nil` until that board is drawn.
 
 <ResponseField name="bones" type="table or nil">
 `nil` without a board. A table indexed 0 to 15 (note the 0: `ipairs` skips it).
@@ -117,6 +117,46 @@ end
 Only the bone's position and rotation are written; its scale stays as the animation has it.
 
 <Note>Needs the `board` permission.</Note>
+
+### `reskate.board.mount(place, weight)`
+
+Draws the whole board somewhere: its deck's mount at `place`, the deck, trucks and wheels riding it as they stood when you took it, or as you place them (`bones`). It is worked out as the board goes to the screen, from where the game has the board at that moment, so with a `weight` under 1 it blends from the game's own board without a jump. For a plugin that works out where the board goes itself: a board carried in a hand, a trick of your own, a board laid on a stand.
+
+`set` places one bone (from 2 up) and leaves the rest of the board where the game has it; `mount` moves the board as one piece.
+
+<ParamField path="place" type="table or nil" required>
+`nil` lets the board go back to the game.
+<Expandable title="fields">
+<ParamField path="position" type="vector" required>Where the deck's mount goes.</ParamField>
+<ParamField path="rotation" type="table" default="{0, 0, 0, 1}">Its rotation, `{x, y, z, w}`.</ParamField>
+<ParamField path="relative_to" type="string" default="world">`"world"`, or `"skater"`: in the frame of your skater's placement (joint 1), within 20 m of it. Under the skater the board goes with them as they move; a place in the world is where you worked it out, a tick ago, which shows as the board trailing a skater who is rolling.</ParamField>
+<ParamField path="bones" type="table">Bones under the mount to place yourself while the board is mounted, by number (3 to 15): `{[bone] = {position = vector, rotation = {x, y, z, w}}}`, each in its parent's frame, with a position, a rotation or both. A position is within 2 m of the parent. The bones you leave out ride the deck as they stood when you took the board, which is however the game's board physics had them at that moment: name the trucks if you want them a set way.</ParamField>
+</Expandable>
+</ParamField>
+<ParamField path="weight" type="number" default="1">0 to 1: how far from the game's own board to yours.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when the board is placed (or let go).</ResponseField>
+<ResponseField name="why" type="string">`"<plugin> places the board"` when another plugin placed it in the last 300 ms.</ResponseField>
+
+```lua
+-- The board held out in front of the skater, on its side, fading in over half a second.
+local shown = 0
+reskate.on("tick", function()
+    shown = math.min(1, shown + 1 / 30)
+    reskate.board.mount({position = vector.create(0, 1.1, 0.4), rotation = {0, 0, 0.7071, 0.7071}, relative_to = "skater"}, shown)
+end)
+```
+
+```lua
+-- A board on a stand, its front truck (bone 8) turned a quarter about its own up axis.
+local trucks = reskate.board.bones()
+local turned = {0, 0.7071, 0, 0.7071}
+reskate.on("tick", function()
+    reskate.board.mount({position = vector.create(12, 1, -4), bones = {[8] = {rotation = turned, position = trucks[8].position}}})
+end)
+```
+
+<Note>Needs the `board` permission, and a ReSkate newer than 2.1.5: check `reskate.board.mount ~= nil`. It lasts 300 ms: call it every tick to keep it. A clip you play that has a board of its own goes first. A `relative_to` that is neither, a place under the skater more than 20 m from them, a bone outside 3 to 15, a bone with neither a position nor a rotation, or a `weight` outside 0 to 1 raises an error.</Note>
 
 ### `reskate.board.hide(bone)`
 
@@ -205,7 +245,7 @@ A piece of the board comes off: these bones leave together from where they are d
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when the piece is tossed.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"<plugin> holds the board"`, `"a piece leaves at most 50 m/s, turning at most 50 rad/s"` or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"<plugin> holds the board"`, `"a piece leaves at most 50 m/s, turning at most 50 rad/s"` or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 local s = reskate.skater.get()
@@ -219,7 +259,7 @@ end
 A plugin has one piece at a time: a new toss replaces the last. `clear()` without a bone takes the piece away.
 
 <Note>
-Needs the `board` permission (and `world.raycast` for the example's raycast). Shares the budget of 4 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `animation.play` and `outfit.set`.
+Needs the `board` permission (and `world.raycast` for the example's raycast). Shares the budget of 20 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `animation.play` and `outfit.set`.
 </Note>
 
 ## Fitting every board

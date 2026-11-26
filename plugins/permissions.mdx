@@ -121,7 +121,8 @@ Every plugin has these without asking:
 | Permission | Unlocks | What other players see |
 | --- | --- | --- |
 | `storage` | [`reskate.storage.get`, `set`, `add`, `keys`](/plugins/api/storage) | Nothing: storage stays on your PC. |
-| `files` | [`reskate.files.list`, `read`, `write`, `remove`, `reveal`](/plugins/api/files), in the plugin's own data folder | Nothing: the files stay on your PC. |
+| `files` | [`reskate.files.list`, `read`, `write`, `remove`, `reveal`, `info`, `move`, `copy`, `touch`, `recycle`, `hash`](/plugins/api/files), in the plugin's own data folder; `"data:"` pictures in [`d:image`](/plugins/api/overlay); [`reskate.picture.make`](/plugins/api/picture), and its `"data:"` pictures | Nothing: the files stay on your PC. |
+| `files.folders` | The same functions in [folders beside the game](/plugins/api/files#folders-beside-the-game) that the manifest's `folders` names | Nothing: the files stay on your PC. The player is told the folders' names, rated red. |
 | `net.http` | [`reskate.http.request`](/plugins/api/http), to the hosts in the manifest's `domains` | Nothing in game. The web servers you name see requests from your PC, with the user agent `ReSkate-Plugin/<folder name>`. |
 | `music` | [`reskate.music.current`, `play`, `pause`, `next`, `previous`, `game`, `game_next`](/plugins/api/music); the `track_changed` event; [`reskate.spatialize_music`](/plugins/api/music#a-speaker-in-the-world) | Nothing: it reads and controls your music, and how it sounds on your game. |
 | `progression.read` | [`reskate.progression.get`](/plugins/api/progression) | Nothing. It only reads. |

@@ -370,9 +370,11 @@ end)
 
 <Note>Needs the `input` permission. The notches are used up as they are read, for every plugin together.</Note>
 
-### `reskate.input.mouse()`
+### `reskate.input.mouse(options)`
 
 How far the mouse moved since your plugin last read it, for a camera of your own that the mouse aims. Unlike `wheel`, it needs no pause: the game still gets the mouse too.
+
+<ParamField path="options" type="table">`{hold = true}` keeps the pointer at the middle of the game's window, and not shown, while you read the mouse, for a view of your own that the mouse turns. The pointer cannot leave the window, so a click lands on the game and not on what is beside it; and where the game takes no raw mouse (it lets it go when the player is on mouse and keyboard), the pointer's own movement is what you are given. Pass it only while your view has the mouse: not while a menu of the game's is open, which needs the pointer.</ParamField>
 
 <ResponseField name="motion" type="table or nil">
 `nil` while the game window is not in front, or ReSkate's menu, console or a dialog is open. Movement in that time is thrown away, so nothing piles up for when it closes.
@@ -499,7 +501,7 @@ reskate.on("tick", function()
 end)
 ```
 
-A list of more than 32 keys, a name that is not one, `"Escape"` or a mouse button raises an error: Escape and the mouse always reach the game.
+A list of more than 32 keys, a name that is not one, or `"Escape"` raises an error: Escape always reaches the game. A mouse button (`"LeftMouse"`, `"RightMouse"`, `"MiddleMouse"`) is kept like a key, in a ReSkate newer than 2.1.4: up to 2.1.4 a mouse button raises an error, so wrap the call in `pcall` and fall back to the keys alone. Give the buttons back while a menu of the game's is open, or its own clicks are lost: follow [`reskate.input.allowed`](#who-has-the-input).
 
 <Note>
 Needs the `input` permission. One list is kept for every plugin: the latest call wins. It lasts until you change it; when the plugin that called last stops, the keys are given back.

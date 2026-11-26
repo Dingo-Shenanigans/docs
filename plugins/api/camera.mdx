@@ -74,7 +74,7 @@ Starts Spectate's camera on a session player, or stops the Spectate this plugin 
 <ParamField path="player" type="string or table">A player's id (`"7656..."`) or a player table with an `id`, such as one from `reskate.session.players()`. `nil` or nothing stops following.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when Spectate was asked to follow the player (or to stop).</ResponseField>
-<ResponseField name="why" type="string">Why not: `"<plugin> has the camera"`, `"not in a session"` or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"<plugin> has the camera"`, `"not in a session"` or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 for _, p in reskate.session.players() do
@@ -90,7 +90,7 @@ reskate.camera.follow(nil)
 A `player` that is not an id raises an error.
 
 <Note>
-Needs the `camera` permission. Shares the budget of 4 control calls a second with `skater.noclip`, `boost`, `freeze`, `ai.spawn`, `animation.play`, `board.toss` and `outfit.set`.
+Needs the `camera` permission. Shares the budget of 20 control calls a second with `skater.noclip`, `boost`, `freeze`, `ai.spawn`, `animation.play`, `board.toss` and `outfit.set`.
 </Note>
 
 ### `reskate.camera.release()`

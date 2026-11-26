@@ -43,7 +43,7 @@ Starts recording. Calling it again while your capture records starts it over.
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when it started.</ResponseField>
-<ResponseField name="why" type="string">With `false`: `"<plugin> is capturing"` while another plugin's capture records or saves, `"a capture is being saved"`, or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"<plugin> is capturing"` while another plugin's capture records or saves, `"a capture is being saved"`, or `"asked more than 20 times in a second"`.</ResponseField>
 
 A value out of its range raises an error.
 
@@ -169,7 +169,7 @@ Saves frames of your capture to a file in your data folder. It stops the recordi
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when the saving started.</ResponseField>
-<ResponseField name="why" type="string">With `false`: `"nothing was recorded"`, `"a capture is being saved"`, `"a folder is there"`, or `"more than 64 file calls in a second"`.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"nothing was recorded"`, `"a capture is being saved"`, `"a folder is there"`, or `"more than 2000 file calls in a second"`.</ResponseField>
 
 An option out of its range, a path that is not one, or a `png` of more than one frame raises an error.
 

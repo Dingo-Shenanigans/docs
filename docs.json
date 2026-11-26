@@ -166,6 +166,7 @@
               "plugins/api/console",
               "plugins/api/storage",
               "plugins/api/files",
+              "plugins/api/picture",
               "plugins/api/package",
               "plugins/api/json",
               "plugins/api/libraries",

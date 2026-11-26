@@ -30,7 +30,7 @@ Every function that takes a clip takes its name:
 A file that cannot be read, is not a clip, has more joints than the skater or has no frames raises an error, as does a `rec:`, `clip:` or `edit:` name the plugin does not hold, and a `game:` name that is not a clip the game's skater can play (or while the game's animations are still being read).
 
 <Note>
-A plugin's clips hold at most 48 MB of poses together, counted as 40 bytes a joint a frame. A clip file is at most 8 MB. Each `record` needs room for 10 seconds of poses (about 9.5 MB) before it starts. `forget` gives a clip's room back.
+A plugin's clips hold at most 256 MB of poses together (48 MB up to ReSkate 2.1.5), counted as 40 bytes a joint a frame. A clip file in your package is at most 8 MB, one in your data folder 64 MB. Each `record` needs room for 10 seconds of poses (about 9.5 MB) before it starts. `forget` gives a clip's room back.
 </Note>
 
 ### `reskate.animation.play(clip, options)`
@@ -50,7 +50,7 @@ Plays a clip on the skater's body from now.
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when the clip plays.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"not while a throwdown runs"`, `"<plugin> is playing a clip"` or `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"not while a throwdown runs"`, `"<plugin> is playing a clip"` or `"asked more than 20 times in a second"`.</ResponseField>
 
 ```lua
 local ok, why = reskate.animation.play("clips/wave.fas", {speed = 1.2, blend = 0.2})
@@ -60,7 +60,7 @@ if not ok then reskate.log("no wave: " .. why) end
 An option out of its range raises an error.
 
 <Note>
-Needs the `skater.animation` permission. Shares the budget of 4 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `board.toss` and `outfit.set`.
+Needs the `skater.animation` permission. Shares the budget of 20 control calls a second with `skater.noclip`, `boost`, `freeze`, `camera.follow`, `ai.spawn`, `board.toss` and `outfit.set`.
 </Note>
 
 ### `reskate.animation.stop()`
@@ -187,7 +187,7 @@ The ones a plugin can play are the skater's clips: an animation on the skater's 
 
 <ParamField path="containing" type="string">Only the names with this in them, at most 64 characters, in any case. Nothing for every one.</ParamField>
 
-<ResponseField name="names" type="table or nil">The names, lower case, at most 2000. `nil` while the game's animations are still being read: ask again a moment later.</ResponseField>
+<ResponseField name="names" type="table or nil">The names, lower case, at most 40000 (2000 up to ReSkate 2.1.5). `nil` while the game's animations are still being read: ask again a moment later.</ResponseField>
 <ResponseField name="why" type="string">Why there are none yet: `"the game's animations are still being read"`, or `"the game's animations cannot be read: "` and the reason.</ResponseField>
 
 A game clip has the skater's 395 joints and the board, at the clip's own frame rate (60 a second for the tricks). Each joint turns as the game's animation has it. Most joints have no position in the game's clips: those keep your skater's own (his build), as the game does, and only the hips and a few others move. The board is the clip's own. The game's trick clips stay in place: the skater does not rise, his placement joint sits at his hips, and in flips the game places the board with its physics. So play one with `floor` to see it as the trick looks, the board under the feet on the ground. Its `takeoff` and `landing` are found from the board's height: the pop is the board's first low point, and the landing its deepest one between a quarter and about 0.85 seconds later.
@@ -202,7 +202,7 @@ reskate.on("tick", function()
 end)
 ```
 
-<Note>Needs the `skater.animation` permission. A `containing` longer than 64 characters raises an error. Each game clip counts towards your plugin's 48 MB of poses, about 1.9 MB for a two-second trick.</Note>
+<Note>Needs the `skater.animation` permission. A `containing` longer than 64 characters raises an error. Each game clip counts towards your plugin's 256 MB of poses (48 MB up to ReSkate 2.1.5), about 1.9 MB for a two-second trick.</Note>
 
 ## Preloading a clip
 
@@ -221,7 +221,7 @@ Starts reading and decoding a clip file in your package, off the game's thread.
 - `fn` comes at the start of a tick, before its timers and tick handlers.
 - A clip your plugin holds already is not read again. `fn` still comes, in the next tick.
 - A path being read already is read once. Each call's `fn` comes when it is done.
-- When the clip is handed over, it counts towards your plugin's 48 MB of poses. Past them, `fn` gets `false` and `"a plugin's clips hold at most 48 MB of poses"`.
+- When the clip is handed over, it counts towards your plugin's 256 MB of poses. Past them, `fn` gets `false` and `"a plugin's clips hold at most 256 MB of poses"`.
 - A file that cannot be read gets `false` and `"it cannot be read: "` and the reason, such as `not found` or `is larger than 8 MB`. One that is not a clip gets `"it "` and what is wrong with it, such as `"it has more joints than the skater"`.
 - If your plugin stops or unloads first, the read is dropped and `fn` never comes.
 
@@ -252,7 +252,7 @@ pick({name = "robot", clip = "clips/robot.fas", song = "sounds/robot.wav"})
 
 ## Working on clips
 
-These read clips and make new ones from them, for a plugin that edits animations. Each clip they make counts towards your plugin's 48 MB of poses: `forget` the ones you are done with.
+These read clips and make new ones from them, for a plugin that edits animations. Each clip they make counts towards your plugin's 256 MB of poses: `forget` the ones you are done with.
 
 ### `reskate.animation.info(clip)`
 
@@ -293,7 +293,7 @@ end
 reskate.animation.play(clip, {floor = true})
 ```
 
-<Note>Needs the `skater.animation` permission. The new clip counts towards your plugin's 48 MB of poses.</Note>
+<Note>Needs the `skater.animation` permission. The new clip counts towards your plugin's 256 MB of poses.</Note>
 
 ### `reskate.animation.sample(clip, joint, seconds)`
 
@@ -402,9 +402,9 @@ Writes a clip to your plugin's data folder as a clip file (`FAS3`), to name late
 <ParamField path="path" type="string" required>A path in the data folder, as [`reskate.files.write`](/plugins/api/files) takes one. The folders it names are made.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when it is written.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"a clip file is at most 8 MB"`, `"the data folder holds 1000 files already"`, or why the file could not be written.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"a clip file is at most 64 MB"`, `"the data folder holds 1000 files already"`, or why the file could not be written.</ResponseField>
 
-<Note>Needs the `skater.animation` and `files` permissions. A clip file is at most 8 MB; the data folder's other files stay at most 1 MB.</Note>
+<Note>Needs the `skater.animation` and `files` permissions. A clip file is at most 64 MB (8 MB up to ReSkate 2.1.5), as any file of the data folder.</Note>
 
 ### `reskate.animation.trick()`
 

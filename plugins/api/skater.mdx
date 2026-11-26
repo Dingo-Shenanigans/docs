@@ -8,7 +8,7 @@ These tables work on the local skater: the player's own, on their own game. Each
 - `skater.read`: `reskate.skater.get`, `position`, `heading`, `speed`, `on_ground`, `telemetry`, `movement`, `goofy`, `frame`, `flip_state`, `animation_values` and `rail_target`; `reskate.physics.tuning` and `find`.
 - `skater.teleport`: `reskate.skater.teleport`.
 - `events.skater`: `reskate.skater.state`.
-- `skater.control`: `reskate.skater.noclip`, `boost`, `freeze`, `wipeout`, `shape_launch`, `hide`, `push`, `push_wait`, `push_reset`, `hold`, `set_velocity`, `cruise`, `flip_speed` and `select_rail_target`; `reskate.physics.tune`, `competition`, `stock_ready` and `prepare`.
+- `skater.control`: `reskate.skater.noclip`, `boost`, `freeze`, `held`, `fly`, `wipeout`, `skydive`, `shape_launch`, `hide`, `push`, `push_wait`, `push_reset`, `hold`, `set_velocity`, `cruise`, `flip_speed` and `select_rail_target`; `reskate.physics.tune`, `competition`, `stock_ready` and `prepare`.
 - `skater.animation`: `reskate.skater.reach`, `pose`, `carry` and `set_animation_value`.
 - `overlay`: `reskate.skater.xray`.
 - `camera`: `reskate.skater.bone_cam`.
@@ -231,7 +231,7 @@ reskate.log("riding " .. stance)
 
 ### `reskate.skater.teleport(position, heading, options)`
 
-Moves the skater to `position`, facing `heading`. The teleport is sent at once and happens within a few seconds.
+Moves the skater to `position`, facing `heading`. The teleport is sent the tick it is asked for, when the game is not still carrying out one before it, and the game then takes about a second to move the skater. To move a skater every tick, hold it and fly it (`reskate.skater.freeze`, `reskate.skater.fly`).
 
 <ParamField path="position" type="vector" required>Where the skater goes. Finite, within 100 km.</ParamField>
 <ParamField path="heading" type="number" default="the skater's heading now">Radians. Any finite number; it is wrapped into -pi to pi.</ParamField>
@@ -270,7 +270,7 @@ Turns noclip on or off, as the console's own noclip does: the skater flies throu
 <ParamField path="on" type="boolean" required>True for on, false (or nothing) for off.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the change was queued. It takes effect at the game's next tick.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"the host has turned noclip off"`, `"asked more than 4 times in a second"`, or the game's own reason (`"the game is busy; try again"`).</ResponseField>
+<ResponseField name="why" type="string">Why not: `"the host has turned noclip off"`, `"asked more than 20 times in a second"`, or the game's own reason (`"the game is busy; try again"`).</ResponseField>
 
 ```lua
 reskate.input.bind("noclip", "F6")
@@ -294,13 +294,13 @@ Gives the skater a push, as the console's boosts do.
 <ParamField path="kind" type="string" required>`"forward"`, `"up"` or `"offboard"` (up, off the board). Anything else raises an error.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the boost was queued.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"the host has turned boosts off"`, `"asked more than 4 times in a second"`, or the game's own reason.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"the host has turned boosts off"`, `"asked more than 20 times in a second"`, or the game's own reason.</ResponseField>
 
 ```lua
 local ok, why = reskate.skater.boost("up")
 ```
 
-<Note>Needs the `skater.control` permission. Shares the budget of 4 control calls a second (see `noclip`).</Note>
+<Note>Needs the `skater.control` permission. Shares the budget of 20 control calls a second (see `noclip`).</Note>
 
 ### `reskate.skater.freeze(on)`
 
@@ -309,7 +309,7 @@ Holds the skater where it is: noclip with no input, so it hovers in place. The s
 <ParamField path="on" type="boolean" required>True to hold the skater, false (or nothing) to let it go.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when this plugin's ask was taken.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"the host has turned noclip off"`, `"asked more than 4 times in a second"`, or the game's own reason.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"the host has turned noclip off"`, `"asked more than 20 times in a second"`, or the game's own reason.</ResponseField>
 
 ```lua
 -- Hold the skater for a countdown, then let go.
@@ -318,17 +318,55 @@ reskate.time.after(3000, function() reskate.skater.freeze(false) end)
 ```
 
 <Note>
-Needs the `skater.control` permission. Shares the budget of 4 control calls a second. When the plugin stops, its hold is let go.
+Needs the `skater.control` permission. Shares the budget of 20 control calls a second. When the plugin stops, its hold is let go.
+</Note>
+
+### `reskate.skater.held()`
+
+Whether the skater is held now, for this plugin. `reskate.skater.freeze(true)` says only that the hold was asked for: the game takes it a tick later, and may not take it at all while a teleport is on its way or a level is loading. ReSkate keeps asking while the plugin wants the skater held, so wait for this to be true before counting on the hold.
+
+<ResponseField name="held" type="boolean">True when this plugin asked for the hold and the game has the skater held.</ResponseField>
+
+```lua
+reskate.skater.freeze(true)
+reskate.on("tick", function()
+    if reskate.skater.held() then reskate.skater.fly(vector.create(0, 2, 0)) end
+end)
+```
+
+<Note>
+Needs the `skater.control` permission. A plugin's hold and a plugin's own view (`reskate.camera.set`) can be on together.
+</Note>
+
+### `reskate.skater.fly(velocity)`
+
+Flies the skater this plugin holds: while it is held with `reskate.skater.freeze(true)`, the skater moves at `velocity` for the next 300 milliseconds, so call it every tick. The skater itself moves, every physics step: every player sees it move, the world around it stays loaded, and when it is let go it is where the plugin flew it, still moving as it was.
+
+<ParamField path="velocity" type="vector">Metres a second, in the world, 150 on each axis at most. Nothing: the skater hovers again, as held.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when the velocity was taken.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"the skater is not held: reskate.skater.freeze(true) first"`.</ResponseField>
+
+```lua
+-- A glide: held, and carried ahead and down each tick.
+reskate.skater.freeze(true)
+reskate.on("tick", function()
+    reskate.skater.fly(vector.create(0, -4.5, 9))
+end)
+```
+
+<Note>
+Needs the `skater.control` permission. There is no budget on it: it is meant for every tick. To put the skater somewhere exactly, steer the velocity by how far `reskate.skater.position()` is from where it should be. The velocity lasts out the moment the game takes to let a skater go, so `reskate.skater.freeze(false)` leaves it moving; follow it with `reskate.skater.wipeout` for a fall that ends in a ragdoll.
 </Note>
 
 ### `reskate.skater.wipeout(force)`
 
-Makes the skater bail, as a slam of that force would.
+Makes the skater bail, as a slam of that force would. A skater on foot has no board to bail from: it falls where it stands, as the game's own ragdoll, and gets up again by itself. To keep it down, ask again whenever `reskate.skater.telemetry().watch.ragdoll` is false.
 
 <ParamField path="force" type="number" default="2.5">0.5 to 3. Out of range raises an error.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the wipeout was asked for.</ResponseField>
-<ResponseField name="why" type="string">Why not: `"one wipeout every 2 s"` or `"not while a throwdown runs"`.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"four wipeouts a second at most"` or `"not while a throwdown runs"`.</ResponseField>
 
 ```lua
 reskate.on("trick_landed", function(trick)
@@ -337,7 +375,29 @@ end)
 ```
 
 <Note>
-Needs the `skater.control` permission. One wipeout every 2 seconds; a refused call counts too. While No Bail protects the skater, the wipeout is asked for but dropped, as any other wipeout is: `ok` is still true, and the skater rides on.
+Needs the `skater.control` permission. Four wipeouts a second at most. A wipeout asked for stands for a quarter of a second, until the game next picks the skater's state: asked for while the skater is frozen or being teleported it lapses, so ask again until `reskate.skater.telemetry().watch.ragdoll` is true. While No Bail protects the skater, the wipeout is asked for but dropped, as any other wipeout is: `ok` is still true, and the skater rides on.
+</Note>
+
+### `reskate.skater.skydive()`
+
+Puts a skater that is falling on foot into the game's own skydive. Left alone, a skater that walks off a roof stays in a plain fall until the player makes an air move; this begins the dive the player's own bail would there. The game ends the dive itself where the body lands.
+
+Needs a ReSkate newer than 2.1.4: check `reskate.skater.skydive ~= nil` before calling it.
+
+<ResponseField name="ok" type="boolean">True when the dive was asked for.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"not while a throwdown runs"`, `"gameplay input is unavailable"` or `"the local skater is unavailable"`.</ResponseField>
+
+```lua
+reskate.on("tick", function()
+    local m = reskate.skater.movement()
+    if m and m.on_foot and m.velocity.y < -12 and reskate.skater.skydive then
+        reskate.skater.skydive()
+    end
+end)
+```
+
+<Note>
+Needs the `skater.control` permission. An ask stands for a quarter of a second: call it every tick for as long as you want the dive. It does nothing while the skater is on its feet or on the board, or once the dive has begun.
 </Note>
 
 ## Push and hold
@@ -416,7 +476,7 @@ Needs the `skater.control` permission. The plugin that last held the board owns 
 
 ### `reskate.skater.set_velocity(velocity, add)`
 
-Sets the board's velocity, or adds to it, at the next physics step that has the skater on its board, on the ground or in the air. For keeping speed through a teleport, a launch, a tow, or steering something the skater rides. Unlike `push`, it needs no stock physics, keeps `y`, and works in the air.
+Sets the skater's velocity, or adds to it, at the next physics step: the board's while the skater is on it, on the ground or in the air, and the body's own while it is off it (on foot, falling, through a bail). For keeping speed through a teleport, a launch, a tow, or steering something the skater rides. Unlike `push`, it needs no stock physics, keeps `y`, and works in the air.
 
 <ParamField path="velocity" type="vector" required>Metres per second, in the world. At most 100 m/s on each axis.</ParamField>
 <ParamField path="add" type="boolean" default="false">True to add it to the board's velocity (an impulse) instead of replacing it.</ParamField>
@@ -430,7 +490,7 @@ reskate.skater.set_velocity(vector.create(0, 9, 0), true)
 ```
 
 <Note>
-Needs the `skater.control` permission. The velocity waits 500 ms for a physics step with the skater on its board, then is dropped: off the board (bailed, walking) or while a teleport is under way, nothing is written. A new call replaces one still waiting, whichever plugin made it. A velocity that is not a finite vector, or over 100 m/s on any axis, raises an error.
+Needs the `skater.control` permission. The velocity waits 500 ms for a physics step, then is dropped; while a teleport is under way nothing is written. A new call replaces one still waiting, whichever plugin made it, except that two calls with `add` before one step add up. On foot on the ground the game's own walking takes the speed back within a step or two: it is for a body in the air. A velocity that is not a finite vector, or over 100 m/s on any axis, raises an error.
 </Note>
 
 ### `reskate.skater.cruise(speed, may_slow)`
@@ -654,8 +714,8 @@ Where one of your skater's hand joints is in the world, as the pose was last wor
 
 Turns, scales and moves joints of your skater on top of whatever the animation (or a clip) does, or sets them to a place of your own, in the pose your game draws and sends, so other players see it too. For a style of your own, a head shrunk out of a first-person view, a pose held, a tail of spare joints. A reach bends the arm after this.
 
-<ParamField path="joints" type="table or nil" required>
-Keyed by joint, as `reskate.skater.joint` takes one (a number from 2 to 394, or a name), each with:
+<ParamField path="joints" type="table, buffer or nil" required>
+A whole pose as a buffer (see [a whole pose](#a-whole-pose) below), or a table keyed by joint, as `reskate.skater.joint` takes one (a number from 2 to 394, or a name), each with:
 <Expandable title="fields">
 <ParamField path="rotation" type="table">A turn in the joint's own frame, `{x, y, z, w}`, scaled to a length of 1.</ParamField>
 <ParamField path="angles" type="vector">The same as degrees about the joint's own X, then Y, then Z. Used instead of `rotation` when both are given.</ParamField>
@@ -668,6 +728,7 @@ Sets the joint to a place instead of moving it on top of the animation. It needs
 <ParamField path="rotation" type="table">Its rotation in that frame, `{x, y, z, w}`.</ParamField>
 <ParamField path="angles" type="vector">The same as degrees about X, then Y, then Z. Used instead of `rotation` when both are given.</ParamField>
 <ParamField path="relative_to" type="number or string" default="the joint's parent">Another joint (as `joint` takes one), for a chain of joints that do not hang from each other; `"skater"` for the skater's own frame; or `"world"`. The skeleton's parents never change: the place is worked out under the joint's real parent each frame.</ParamField>
+<ParamField path="scale" type="number or vector">The joint's scale, set: 0 to 10, a number for every axis or a vector for each. The joint's own `scale` multiplies what the animation has; this replaces it. A place may be a `scale` alone. Needs a ReSkate newer than 2.1.5.</ParamField>
 </Expandable>
 </ParamField>
 <ParamField path="keep_children" type="boolean">True to keep the joint's children where they were in the world while the joint moves.</ParamField>
@@ -678,6 +739,7 @@ Sets the joint to a place instead of moving it on top of the animation. It needs
 <ParamField path="options" type="table">
 <Expandable title="fields">
 <ParamField path="shown" type="string" default='"everyone"'>Who sees the pose: `"everyone"`, `"others"` (sent to the other players, not drawn on your screen) or `"me"` (drawn on your screen, not sent). A camera held in your skater's hands is posed for the others while your own screen, looking through it, hides the arm holding it.</ParamField>
+<ParamField path="still" type="boolean" default="false">Holds the game's own animation still under the pose. The body is kept as it stood when the pose first asked (every joint but the two that place the skater in the world), and your joints go on top of that, so none of the game's idle, its fidgets or its breathing, moves a joint you leave alone. Ask for it while the skater stands as you want it: that pose is taken again once the pose has been off for half a second. The whole body is written while it is on, so the movement the game's body physics adds after the animation is not kept.</ParamField>
 </Expandable>
 </ParamField>
 
@@ -692,10 +754,89 @@ end)
 ```
 
 <Note>
-Needs the `skater.animation` permission. A pose lasts 300 ms: call it every tick to keep it. One plugin poses at a time; `nil` from another plugin does nothing. Joints 0 and 1 place the skater in the world and cannot be posed. At most 128 joints at once, each once. A joint that is not one of those, a `rotation` that is not 4 finite numbers with a length, `angles` that are not a finite vector, a `scale` outside 0 to 10 (on any axis), an `offset` over 2 m, a `place` with neither a position nor a rotation, a `keep_children` that is not a boolean, or a `weight` outside 0 to 1 raises an error. So does a joint placed relative to itself or to a joint that hangs from it, and joints placed relative to each other in a circle. Joints are posed in an order that puts each after the joints it hangs from and the joint it is placed relative to. It also works while a throwdown runs. When the plugin stops, its pose ends.
+Needs the `skater.animation` permission. A pose lasts 300 ms: call it every tick to keep it. One plugin poses at a time; `nil` from another plugin does nothing. Joints 0 and 1 place the skater in the world and cannot be posed. At most 393 joints at once (128 up to ReSkate 2.1.5), each once. A joint that is not one of those, a `rotation` that is not 4 finite numbers with a length, `angles` that are not a finite vector, a `scale` outside 0 to 10 (on any axis), an `offset` over 2 m, a `place` with neither a position nor a rotation, a `keep_children` that is not a boolean, or a `weight` outside 0 to 1 raises an error. So does a joint placed relative to itself or to a joint that hangs from it, and joints placed relative to each other in a circle. Joints are posed in an order that puts each after the joints it hangs from and the joint it is placed relative to. It also works while a throwdown runs. When the plugin stops, its pose ends.
 </Note>
 
 A pose made only of `offset`, `rotation`, `angles` and `scale` (no `place`, no `keep_children`), with no clip, carry, reach or [character room](/plugins/api/menu#the-character-room) on the pose drawn, goes on as the pose is drawn, on top of each joint as the game's body physics left it. The game's body physics moves some joints after the animation (the hips as the skater pops from standing still), and this keeps that movement. Any other pose is written whole over the animation's pose. Other players are sent the same pose either way.
+
+### A whole pose
+
+`pose` also takes a buffer in place of the table: the whole skeleton at once, 40 bytes a joint, as [`read_pose`](#reskate-skater-read_pose-when) gives it and as a [clip file](/plugins/api/animation#the-clip-file-format) holds a joint. Every joint from 2 up is set to it: its scale, its rotation and its position in its parent's frame. For a pose your plugin works out itself: a ragdoll or inverse kinematics of your own, a recording played back your way, a photo mode that holds the skater as he stood.
+
+- The buffer holds 3 to 395 joints (`buffer.len` a multiple of 40). With fewer than 395, only those joints are set. Joints 0 and 1 are read past: they place the skater in the world and are never written.
+- A joint is 10 floats: scale `x y z` (each 0 to 10), rotation `x y z w` (brought to a length of 1; one of no length raises an error), position `x y z` (within 100 m of its parent).
+- `weight` and `options` are as for the table. It is written whole over the animation's pose, so what the game's body physics adds after the animation is not kept.
+
+```lua
+-- A photo mode: the skater held as he stood when it was turned on.
+local held
+reskate.on("tick", function()
+    if not photo_mode then held = nil return end
+    held = held or reskate.skater.read_pose()
+    if held then reskate.skater.pose(held) end
+end)
+```
+
+Needs a ReSkate newer than 2.1.5: a buffer raises an error on an older one, so check `reskate.skater.read_pose ~= nil` first.
+
+### `reskate.skater.read_pose(when)`
+
+Your skater's whole pose, before any plugin's clip, pose, carry or reach. `joint` gives one joint in the world; this gives every joint in its parent's frame, which is what a pose is made of.
+
+<ParamField path="when" type="string" default='"animated"'>
+`"animated"`: as the game animated it in its last update. `"drawn"`: as it last went to the screen, after the game's body physics, which moves joints once the animation is done (the feet put on the board, the hips as the skater pops). Work a change out against the drawn pose when you hand it to `pose` as `offset` and `rotation`: those go on the joints as they are drawn, so the two match. While the skater is shown in the [character room](/plugins/api/menu#the-character-room), the drawn pose is the one shown there. `"drawn"` needs a ReSkate newer than 2.1.5 with it: an older one takes no word and answers with the animated pose.
+</ParamField>
+
+<ResponseField name="pose" type="buffer or nil">
+395 joints of 40 bytes each, joint `j` at byte `j * 40`: its scale (3 floats), its rotation as a quaternion `x, y, z, w` (4 floats) and its position (3 floats), in its parent's frame. Read one with `buffer.readf32`. `nil` without a skater, and on the first call: asking keeps the pose read for 2 seconds, so call it every tick.
+</ResponseField>
+
+```lua
+reskate.on("tick", function()
+    local pose = reskate.skater.read_pose()
+    if not pose then return end
+    local hips = 7 * 40
+    local height = buffer.readf32(pose, hips + 32) -- the hips' height above their parent
+end)
+```
+
+```lua
+-- How far the game's physics has moved the hips since the animation, shown as a number.
+reskate.on("tick", function()
+    local animated, drawn = reskate.skater.read_pose(), reskate.skater.read_pose("drawn")
+    if not animated or not drawn then return end
+    local at = 7 * 40 + 32
+    lift = buffer.readf32(drawn, at) - buffer.readf32(animated, at)
+end)
+```
+
+<Note>Needs the `skater.read` permission, and a ReSkate newer than 2.1.5: check `reskate.skater.read_pose ~= nil`.</Note>
+
+### `reskate.skater.pose_others(joints, weight)`
+
+A second pose, sent to the other players only, kept beside the one `pose` draws on your own screen. A first-person plugin poses its own arms for its own screen with `pose` (`shown = "me"`) and gives the others a whole body with this, in the same tick.
+
+Needs a ReSkate newer than 2.1.4: check `reskate.skater.pose_others ~= nil` before calling it. On 2.1.4 and older, `pose` with `shown = "others"` took the place of the pose drawn; on a ReSkate with this call it is kept beside it too.
+
+<ParamField path="joints" type="table or nil" required>The same table `pose` takes. `nil` lets the others' pose go and leaves your own.</ParamField>
+<ParamField path="weight" type="number" default="1">0 to 1, as for `pose`.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when the joints are posed (or let go).</ResponseField>
+<ResponseField name="why" type="string">`"<plugin> poses the skater"` when another plugin posed it in the last 300 ms.</ResponseField>
+
+```lua
+-- My own screen: the head shrunk out of a first-person view. The others: an arm raised.
+reskate.on("tick", function()
+    reskate.skater.pose({head = {scale = 0}}, 1, {shown = "me"})
+    if reskate.skater.pose_others then
+        reskate.skater.pose_others({[47] = {angles = vector.create(0, 0, -80)}})
+    end
+end)
+```
+
+<Note>
+Needs the `skater.animation` permission. It lasts 300 ms: call it every tick to keep it. While it is live, a `pose` for `"everyone"` is drawn on your screen and not sent. `pose(nil)` lets both go. The same limits and errors as `pose`; it has no `still`.
+</Note>
 
 ### `reskate.skater.joint(joint)`
 
@@ -704,7 +845,7 @@ Where one of your skater's joints is in the world, as the pose was last worked o
 <ParamField path="joint" type="number or string" required>A joint of the skater's animation skeleton, 0 to 394, or one of `"right_hand"` (49), `"left_hand"` (278), `"head"` (103), `"hips"` (7), `"spine"` (42) and `"root"` (1). Anything else raises an error.</ParamField>
 
 <ResponseField name="joint" type="table or nil">
-`nil` without a skater, and on the first call for a joint: asking keeps that joint read for 2 seconds, so call it every tick. ReSkate reads at most 32 of your skater's joints at once, for every plugin together; past that, a joint not already read gives `nil`.
+`nil` without a skater, and on the first call for a joint: asking keeps that joint read for 2 seconds, so call it every tick. Up to ReSkate 2.1.4, at most 32 of your skater's joints were read at once, for every plugin together; past that, a joint not already read gives `nil`.
 <Expandable title="fields">
 <ResponseField name="position" type="vector">The joint's position.</ResponseField>
 <ResponseField name="rotation" type="table">Its rotation, `{x, y, z, w}`.</ResponseField>
@@ -830,7 +971,7 @@ These are the game's own flags, not worked out from the body: `mirrored` and `fa
 
 ### `reskate.skater.flip_state()`
 
-Whether the local skater's flip is an underflip, as the game's own trainer reads it: a snapshot of this moment, read-only. These flags need not be among the values [`animation_values`](#reskate-skater-animation-values) lists.
+Whether the local skater's flip is an underflip, as the game's own trainer reads it: a snapshot of this moment, read-only. These flags need not be among the values [`animation_values`](#reskate-skater-animation-values-names) lists.
 
 <ResponseField name="state" type="table or nil">
 `nil` when there is no local skater, or the flip state cannot be read (a respawn or a change of rider during the read gives `nil` too). Otherwise:
@@ -855,25 +996,45 @@ end
 
 <Note>Needs the `skater.read` permission. It is a read of one moment, not an event: a plugin that reads it now and then can miss a flip between two reads. The flags alone do not tell every named variant apart.</Note>
 
-### `reskate.skater.animation_values()`
+### `reskate.skater.animation_values(names)`
 
 The local rider's named animation values: the inputs the game's animation reads and the outputs its physics writes, whose names start with `"Animation/Dingo/"`.
 
+Without `names` it gives the values the rider's animation graph lists, about 160 of them. The game has many more (about 1,500 on a level) that the graph does not list, such as which manual the player asks for, how far a trick has turned and the grab's type. Ask for those by name.
+
+<ParamField path="names" type="table">A list of 1 to 64 full names, each 1 to 120 characters, such as `{"Animation/Dingo/Enum.Intent.Manual"}`. Only these are read, wherever the game keeps them. Leave it out for the graph's own list.</ParamField>
+
 <ResponseField name="values" type="table">
-Keyed by each value's full name, such as `"Animation/Dingo/Bool.Anim.DoingTrick"`. Empty without a local skater. Only values the rider holds now are listed; one that does not read as its kind is left out.
+Keyed by each value's full name, such as `"Animation/Dingo/Bool.Anim.DoingTrick"`. Empty without a local skater. Only values the rider holds now are there: a name the game does not have, one the rider does not hold at this moment and one that does not read as its kind are left out.
 <Expandable title="each value">
 <ResponseField name="value" type="boolean or number">A boolean; an integer from 0 to 4095 for a value the game keeps as a choice; or a finite number within a million.</ResponseField>
-<ResponseField name="output" type="boolean">True for an output of the physics, false for an input to the animation.</ResponseField>
+<ResponseField name="output" type="boolean">True for an output of the physics, false for an input to the animation. Absent for a value the graph does not list: ReSkate cannot tell which it is.</ResponseField>
 </Expandable>
 </ResponseField>
 
 ```lua
+-- Every value the rider's graph lists.
 for name, v in pairs(reskate.skater.animation_values()) do
     reskate.log(string.format("%s = %s%s", name, tostring(v.value), v.output and " (output)" or ""))
 end
 ```
 
+```lua
+-- A pump meter: two values the graph does not list, read each tick.
+local wanted = {"Animation/Dingo/Bool.Intent.Pumping", "Animation/Dingo/Float.Intent.UserTriggeredPumpStrength"}
+reskate.on("tick", function()
+    local v = reskate.skater.animation_values(wanted)
+    local pumping = v[wanted[1]]
+    if pumping and pumping.value then
+        local strength = v[wanted[2]]
+        reskate.log("pumping " .. tostring(strength and strength.value))
+    end
+end)
+```
+
 <Note>Needs the `skater.read` permission.</Note>
+
+<Note>A name the graph does not list is found by a search of the game's memory, which ReSkate runs on its own thread: the first answer for such a name comes a few seconds after it is first asked for, and a few seconds into each level (the game's values are a level's own). Until then the name is left out, so read it each tick rather than once. Some values exist only while they mean something, such as a grab's type during a grab. A name the game never has costs four searches a level and then nothing.</Note>
 
 ### `reskate.skater.set_animation_value(name, value)`
 
@@ -1265,3 +1426,19 @@ end)
 ```
 
 <Note>Needs the `hud` permission. When the plugin stops, its ask is dropped and the corner is the game's again.</Note>
+
+## A copy of the skater
+
+### `reskate.skater.copy(place)`
+
+Draws a copy of your skater somewhere else: the same body in the same outfit, in the pose the other players would be sent now, moved as one piece so its root stands at `place.position`. For a picture of the skater where the skater cannot be, such as a lit studio: the game does not draw your own skater far from where it stands. Call it every tick to keep the copy where you want it; `reskate.skater.copy(nil)` lets it go.
+
+<ParamField path="place.position" type="vector" required>Where the copy's root stands, in the world. It faces the way your skater faces.</ParamField>
+<ParamField path="place.board" type="boolean" default="false">Whether its board is drawn with it.</ParamField>
+<ResponseField name="ok" type="boolean">`true`, or `false` and why: `"not in a session: every skater there may be a player's"` or `"<plugin> has the skater's copy"`.</ResponseField>
+
+<Note>Needs the `skater.copy` permission. Only your own game sees the copy: it has no name, sound or collision, and nothing is sent. Not in a session. A pose you give with `shown = "me"` is not on the copy: use `"everyone"` while it is shown. The copy takes a moment to appear the first time, as another player's skater does. When your plugin stops, the copy goes.</Note>
+
+### `reskate.skater.copy_shown()`
+
+<ResponseField name="shown" type="boolean">Whether the copy is drawn now.</ResponseField>

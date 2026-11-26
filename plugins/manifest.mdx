@@ -88,6 +88,12 @@ Each entry is a bare host name:
 
 ReSkate lowercases each name. A request goes only to a host listed here, exactly: `example.com` does not cover `api.example.com`.
 
+### `folders`
+
+<ParamField path="folders" type="string[]">
+  Folders beside `Skate.exe` your plugin keeps files in, such as `["My Routes"]`. At most 4, each 1 to 64 letters, digits, spaces, `.`, `_` and `-`, and none of the game's or ReSkate's own folders (`Data`, `Mods`, `logs` and the like). Needs the `files.folders` permission. See [folders beside the game](/plugins/api/files#folders-beside-the-game).
+</ParamField>
+
 ### `content`
 
 <ParamField path="content" type="string[]">
@@ -102,6 +108,23 @@ Mods/Someone-Park_Pack/
 └─ parks/
    ├─ bridge.json
    └─ sanvan/seaside.json
+```
+
+### `fonts`
+
+<ParamField path="fonts" type="string[]">
+  Font files in your mod that the text you draw may use, such as `["fonts/Display-Regular.ttf"]`. At most 8, each a `.ttf` or `.otf` file of at most 8 MB. Needs no permission of its own: text is drawn with `overlay`.
+</ParamField>
+
+Each entry is a path inside the mod folder, by the same rules as [`entry`](#entry), to a file that is there. ReSkate keeps each once. Name one as a text's `font` to draw and measure in it: see [your own fonts](/plugins/api/overlay#your-own-fonts).
+
+```json
+{
+    "api": 1,
+    "entry": "plugin/main.lua",
+    "permissions": ["overlay"],
+    "fonts": ["fonts/Display-Regular.ttf", "fonts/Digits.otf"]
+}
 ```
 
 ### `variants`
@@ -224,6 +247,13 @@ Plugin speedo was not loaded: "side" must be "client", "server" or "both"
 | `"content" must be a list of folder names` | An entry is not a string. |
 | `"<entry>" is not a folder name for "content" (1 to 32 letters, digits, _ and -)` | An entry breaks the folder name rule. |
 | `"content" reads other mods' folders: add the "mods.read" permission too` | `content` names folders without `mods.read`. |
+| `"fonts" must be a list of at most 8 font files` | `fonts` is not a list, or has more than 8 entries. |
+| `"fonts" must be a list of font files, such as "fonts/Display-Regular.ttf"` | An entry is not a string. |
+| `"<entry>" in "fonts" must be a path inside the mod folder, with / between folders and no ..` | An entry breaks a path rule. |
+| `"<entry>" in "fonts" must be a .ttf or .otf file` | An entry ends in something else. |
+| `"<entry>" in "fonts" is not a file in the mod folder` | There is no such file in the mod, or it is a link that leads out of it. |
+| `"<entry>" in "fonts" is larger than 8 MB` | The font file is over 8 MB. |
+| `"<entry>" in "fonts" cannot be read` | The font file is empty, or cannot be opened. |
 
 Problems with the entry file itself come after the manifest passed. The plugin stops, and its reason starts with the entry's path: `plugin/main.lua not found`, `plugin/main.lua is larger than 1 MB`, a syntax error, or `plugin/main.lua raised an error as it ran` (the error itself is in the log line before).
 

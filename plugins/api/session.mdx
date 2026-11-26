@@ -157,7 +157,7 @@ Where one of another player's joints is in the world, as your game draws their s
 <ParamField path="player" type="string or table" required>The player, by id or player table.</ParamField>
 <ParamField path="joint" type="number or string" required>A joint, as [`reskate.skater.joint`](/plugins/api/skater) takes it: 0 to 394, or `"right_hand"`, `"left_hand"`, `"head"`, `"hips"` or `"spine"`.</ParamField>
 
-<ResponseField name="joint" type="table or nil">`{position, rotation, scale}`, as `reskate.skater.joint` gives it. `nil` while your game does not draw that player, and on the first call: asking keeps the joint read for 2 seconds, so call it every tick. At most 64 joints of other players are read at once, for every plugin together.</ResponseField>
+<ResponseField name="joint" type="table or nil">`{position, rotation, scale}`, as `reskate.skater.joint` gives it. `nil` while your game does not draw that player, and on the first call: asking keeps the joint read for 2 seconds, so call it every tick. Up to ReSkate 2.1.4, at most 64 joints of other players were read at once, for every plugin together: a joint past that gives `nil`.</ResponseField>
 
 ```lua
 -- A marker over each player's head.
@@ -359,7 +359,7 @@ Your plugin's whole list, which replaces the one before. `nil` (or empty lists) 
 </ParamField>
 
 <ResponseField name="ok" type="boolean">True when the list was taken.</ResponseField>
-<ResponseField name="why" type="string">With `false`: `"asked more than 4 times in a second"`.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"asked more than 20 times in a second"`.</ResponseField>
 
 Names match in any case, and any item can be hidden, the game's own included: an item is a name, wherever it comes from. Every plugin's list applies together.
 

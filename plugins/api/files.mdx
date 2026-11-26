@@ -37,9 +37,30 @@ pcall(reskate.files.read, "../other-plugin/routes.json") -- false: not a path in
 
 ## Rates and sizes
 
-- At most 64 calls a second, all four functions together. Past that, a call raises an error: `"more than 64 file calls in a second"`.
-- A file is at most 1 MB.
-- The data folder holds at most 1000 files, in all its folders.
+- At most 2000 calls a second (64 up to ReSkate 2.1.5), all the functions together. Past that, a call raises an error: `"more than 2000 file calls in a second"`.
+- A file is at most 512 MB (1 MB up to ReSkate 2.1.5).
+- The data folder holds at most 50,000 files, in all its folders (1000 up to 2.1.5).
+
+## Folders beside the game
+
+Some files are the player's own to keep, share or bring from another tool, and a folder under `Mods` would hide them. A plugin can keep such files in a folder of its own beside `Skate.exe`. Name it in the manifest's [`folders`](/plugins/manifest#folders) and ask for the `files.folders` permission:
+
+```json
+{
+    "api": 1,
+    "entry": "plugin/main.lua",
+    "permissions": ["files", "files.folders"],
+    "folders": ["My Routes"]
+}
+```
+
+Every function on this page then takes `"<folder>:<path>"` for a path in that folder: `"My Routes:park/loop.json"`, and `"My Routes:"` for the folder itself where a folder is asked for. The path after the `:` follows the same rules as a data folder path. A folder the manifest does not name raises an error. The player is told the folders' names, in red, when the game asks them to turn the plugin on. A folder may not be one of the game's or ReSkate's own (`Data`, `Mods`, `logs` and the like).
+
+```lua
+reskate.files.write("My Routes:park/loop.json", reskate.json.encode(route))
+for _, name in reskate.files.list("My Routes:park") or {} do reskate.log(name) end
+reskate.files.copy("My Routes:park/loop.json", "backup/loop.json") -- into the data folder
+```
 
 ### `reskate.files.list(folder)`
 
@@ -132,7 +153,139 @@ Opens a folder of your data folder in Windows File Explorer, for the player to s
 reskate.files.reveal("fit-checks")
 ```
 
-<Note>Needs the `files` permission. At most once a second. It does not count toward the 64 file calls a second.</Note>
+<Note>Needs the `files` permission. At most once a second. It does not count toward the 2000 file calls a second.</Note>
+
+### `reskate.files.info(path)`
+
+A file's or a folder's size and time.
+
+<ResponseField name="info" type="table or nil">`size` in bytes (0 for a folder), `modified` in seconds since 1970, and `folder` (true for a folder).</ResponseField>
+<ResponseField name="why" type="string">With `nil`: `"not found"` or `"it cannot be read"`.</ResponseField>
+
+### `reskate.files.move(from, to)`
+
+Moves or renames a file or a folder, in place of a file already at `to` (never in place of a folder). The folders `to` names are made. `from` and `to` may be in different folders of yours.
+
+<ResponseField name="ok" type="boolean">True when it is moved.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"not found"`, `"a folder is there"`, `"the folder cannot be made"`, `"the folder holds 50000 files already"` or `"it cannot be moved"`.</ResponseField>
+
+### `reskate.files.copy(from, to)`
+
+Copies a file, in place of a file already at `to`.
+
+<ResponseField name="ok" type="boolean">True when it is copied.</ResponseField>
+<ResponseField name="why" type="string">Why not, as `move`, or `"it cannot be copied"`.</ResponseField>
+
+### `reskate.files.touch(path, modified)`
+
+Sets a file's time, for a plugin that keeps the time a file was really made when it writes it again.
+
+<ParamField path="modified" type="number" required>Seconds since 1970, as `info` gives them.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when it is set; else `false` and `"not found"` or `"its time cannot be set"`.</ResponseField>
+
+### `reskate.files.recycle(paths)`
+
+Puts files and folders in the Windows Recycle Bin, where the player can get them back: all of them or none. Nothing is deleted for good in its place.
+
+<ParamField path="paths" type="string or table" required>A path, or a list of 1 to 256 paths.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when they are all in the Recycle Bin.</ResponseField>
+<ResponseField name="why" type="string">Why not: `"<path>: not found"` (nothing was moved), or `"they could not be put in the Recycle Bin"`.</ResponseField>
+
+```lua
+local ok, why = reskate.files.recycle({"routes/old.json", "routes/older.json"})
+if not ok then reskate.ui.toast("Nothing was removed: " .. why, "warn") end
+```
+
+### `reskate.files.hash(path)`
+
+A file's SHA-256, without reading the file into your plugin.
+
+<ResponseField name="hash" type="string or nil">64 hex characters, or `nil` and `"not found"` or `"the file cannot be read"`.</ResponseField>
+
+## Zip files
+
+A zip that is a file of your data folder (one you downloaded with [`reskate.http`](/plugins/api/http)'s `to_file`, or wrote there) is listed and unpacked without reading it into your plugin. A zip of hundreds of megabytes costs your plugin no memory, and unpacking it does not hold up the game.
+
+### `reskate.zip.list(path)`
+
+The files in a zip file, read from the list of files at its end. Nothing is unpacked or checked, so a 500 MB zip lists as fast as a small one.
+
+<ParamField path="path" type="string" required>The zip's path in the data folder.</ParamField>
+
+<ResponseField name="entries" type="table or nil">A list in the zip's own order, folders left out. Each is `name` (as the zip has it, `/` between folders), `size` (its bytes unpacked), `packed` (its bytes in the zip) and `crc` (its CRC-32, as `reskate.hash.crc32` gives one).</ResponseField>
+<ResponseField name="why" type="string">With `nil`: `"not found"`, `"it is not a zip"` (a download cut short is not one either), `"it holds more than 4096 files"`, `"its list of files is damaged"` or `"the file cannot be read"`.</ResponseField>
+
+```lua
+local entries, why = reskate.zip.list("downloads/layouts.zip")
+if not entries then return reskate.log("not a zip: " .. why) end
+for _, entry in entries do reskate.log(entry.name .. " " .. entry.size .. " bytes") end
+```
+
+<Note>Needs the `files` permission. A list that reads says the zip arrived whole, not that its files are sound: each file's CRC is checked when it is unpacked.</Note>
+
+### `reskate.files.unzip(zip, folder, fn, options)`
+
+Unpacks a zip file into a folder of yours, each file under its name in the zip, making the folders it names. The work is done off the game's thread. Your function is called in a later tick, when every file is written or none is.
+
+<ParamField path="zip" type="string" required>The zip's path in the data folder.</ParamField>
+<ParamField path="folder" type="string" required>The folder its files go into. `""` is the data folder itself.</ParamField>
+<ParamField path="fn" type="function">Called as `fn(ok, why, count)`: `true`, `nil` and how many files were written, or `false`, why not and `0`.</ParamField>
+<ParamField path="options" type="table">
+`only`: a list of 1 to 4096 names to unpack instead of everything, each exactly as `reskate.zip.list` gives it. A name the zip does not have is an error. `overwrite`: `true` to replace files that are there already. Without it a file that is there is an error, and nothing is written.
+</ParamField>
+
+<ResponseField name="started" type="boolean">True when the unpack has started.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"not found"`, `"a file is there, not a folder"`, `"it unpacks 2 zips already"`, `"4 zips are being unpacked already"`, `"that folder is being unpacked into already"` or `"the folder holds 50000 files already"`. The ones that say `already` are not errors: ask again later.</ResponseField>
+
+Before anything is written, every file to unpack is checked. The unpack ends, with nothing written, for:
+
+- a name a [path](#paths) of yours may not have: `"<name> in it is not a name a file here may have"`. That covers `..`, a path from the root, a drive, a `\`, a device's name, a character outside printable ASCII, and a path longer than 200 characters with your folder in front. With `only`, the names you give are the ones checked, so you can take the other files of such a zip;
+- a name that is in the zip twice (in any case), or is both a file and a folder: `"<name> is in it twice"`, `"<name> in it is a file and a folder"`;
+- a file larger than 512 MB, or more than 2 GB in all: `"<name> in it is larger than 512 MB"`, `"it unpacks to more than 2 GB"`;
+- a file that is there already, without `overwrite`: `"<name> is there already"`;
+- more new files than the folder has room for: `"the folder has room for <n> more files, and these are <m>"`.
+
+Each file is then written beside its place and checked against its CRC. Only when all of them are sound are they put in place. One damaged file ends the unpack with `"<name> in it is damaged"`, and what it wrote is removed: files that were there before are as they were.
+
+```lua
+-- A plugin that keeps its level layouts in one zip, and takes out the one the player picked.
+local function load_layout(name, loaded)
+    local file = "layouts/" .. name .. ".json"
+    reskate.files.unzip("layouts.zip", "current", function(ok, why)
+        if not ok then return reskate.ui.toast("That layout cannot be loaded: " .. why, "warn") end
+        loaded(reskate.json.decode(reskate.files.read("current/" .. file)))
+    end, {only = {file}, overwrite = true})
+end
+```
+
+<Note>Needs the `files` permission (and `overlay` for the example's toast). A plugin has at most 2 zips being unpacked at once, and all plugins together 4. A plugin that stops or is loaded again while one is unpacked is not called: that unpack stops and removes what it wrote.</Note>
+
+## Bytes you already hold
+
+These need no permission: they work on a string your plugin has.
+
+### `reskate.hash.sha256(bytes)` and `reskate.hash.crc32(bytes)`
+
+<ResponseField name="sha256" type="string">64 hex characters.</ResponseField>
+<ResponseField name="crc32" type="number">The CRC-32 as a number, as zip files keep it.</ResponseField>
+
+At most 64 MB a call.
+
+### `reskate.zip.entries(bytes)`
+
+The files in a zip your plugin holds as a string (read from its data folder, say).
+
+<ResponseField name="entries" type="table or nil">A list of `{name, bytes}` in the zip's own order, each file checked against its CRC. Folders are left out.</ResponseField>
+<ResponseField name="why" type="string">With `nil`: `"it is not a zip"`, `"<name> in it is damaged"`, `"it holds more than 4096 files"`, `"<name> in it is larger than 64 MB"` or `"it unpacks to more than 1 GB"`.</ResponseField>
+
+```lua
+local bytes = reskate.files.read("downloads/routes.zip")
+for _, entry in reskate.zip.entries(bytes) or {} do
+    if entry.name:sub(-5) == ".json" then reskate.files.write("routes/" .. entry.name:match("[^/]+$"), entry.bytes) end
+end
+```
 
 <Tip>
 To let the player load a file from anywhere on their PC, such as a route a friend sent, use the file button of a [dialog](/plugins/api/menu#dialogs). It reads the file the player picks and hands you its text.

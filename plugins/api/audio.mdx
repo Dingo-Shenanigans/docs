@@ -47,7 +47,7 @@ ffmpeg -i hit.wav -ac 1 -ar 48000 -c:a adpcm_ima_wav sounds/hit.wav
 
 #### Sounds held
 
-A plugin can play any number of different files over a session. It holds at most 96 of them (32 up to ReSkate 2.1.4), read and turned into 48 kHz mono, and at most 128 MB of their samples (64 MB up to ReSkate 2.1.4), at once. Past either, the file played longest ago that no sound is playing now is let go. It is read from your package again if you play it again. Only when every file the plugin holds is still playing does `play` raise an error for a new one: `a plugin holds at most 96 different sounds (128 MB) at once, and all it holds are playing`.
+A plugin can play any number of different files over a session. It holds at most 256 of them (32 up to ReSkate 2.1.4, 96 after that), read and turned into 48 kHz mono, and at most 128 MB of their samples (64 MB up to ReSkate 2.1.4), at once. Past either, the file played longest ago that no sound is playing now is let go. It is read from your package again if you play it again. Only when every file the plugin holds is still playing does `play` raise an error for a new one: `a plugin holds at most 96 different sounds (128 MB) at once, and all it holds are playing`.
 
 At 48 kHz mono, 128 MB is about 22 minutes of sound.
 
@@ -59,7 +59,7 @@ Starts a sound and returns its id.
 <ParamField path="options" type="table">The sound's options, below. Every one is optional.</ParamField>
 
 <ResponseField name="id" type="number or false">The sound's id, for `set`, `stop` and `playing`; or `false` when it could not start.</ResponseField>
-<ResponseField name="why" type="string">Why not, when `id` is `false`: "more than 20 sounds in a second", or "it plays 128 sounds already, or there is no level".</ResponseField>
+<ResponseField name="why" type="string">Why not, when `id` is `false`: "more than 60 sounds in a second", or "it plays 128 sounds already, or there is no level".</ResponseField>
 
 #### Options
 
