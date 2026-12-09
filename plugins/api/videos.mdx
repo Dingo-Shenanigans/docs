@@ -72,7 +72,7 @@ if not ok then reskate.ui.toast("Not moved: " .. why, "warn") end
 
 ### `reskate.videos.moved()`
 
-How the plugin's moves ended since it last asked. Each is said once.
+How the plugin's moves ended since it last asked. Each is said once. At most 64 are kept between two asks, and later ones are dropped. When the plugin stops, the ones it had not asked for are let go; a move still under way then adds its own, for when the plugin runs again.
 
 <ResponseField name="moves" type="table">A list of tables: `name` (the video's name), `to` (its name in the folder, when it is there) and `why` (what went wrong). One of the two, or both: with both, the video was copied to the folder but the game's file could not be deleted, so the game still lists it, and moving it again would make a ` (2)` copy.</ResponseField>
 
