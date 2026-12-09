@@ -68,8 +68,11 @@ How a move works: on the same drive the video is renamed, so it is whole under i
 A move waits for a program that has the file open for a moment (an antivirus, a search indexer) for a second or so before it gives up, and for the start-up cleanup of the `.part` files for 30 seconds at most.
 
 ```lua
-local ok, why = reskate.videos.move(video.name)
-if not ok then reskate.ui.toast("Not moved: " .. why, "warn") end
+local newest = reskate.videos.list()[1]
+if newest and newest.ready then
+    local ok, why = reskate.videos.move(newest.name)
+    if not ok then reskate.log("Not moved: " .. why, "warn") end
+end
 ```
 
 ### `reskate.videos.moved()`
