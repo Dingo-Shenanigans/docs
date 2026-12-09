@@ -146,7 +146,6 @@ Some functions under different permissions share one rate budget. They are easy 
 - `reskate.skater.noclip`, `boost` and `freeze`, `reskate.camera.follow`, `reskate.ai.spawn`, `reskate.animation.play`, `reskate.board.toss`, `reskate.outfit.set`, `reskate.outfit.on_top`, `reskate.outfit.stand_ins`, `reskate.session.hide_items` and `reskate.capture.start`: 4 calls a second between them.
 - `reskate.skater.teleport` and `reskate.trainer.back`: 2 a second between them.
 - `reskate.music.play`, `pause`, `next`, `previous` and `game_next`: 2 a second between them.
-- `reskate.videos.pick_folder`: one folder picker open at a time, every plugin's counted.
 - `reskate.chat.send` and `reskate.server.say` share one clock: a `chat.send` must come 3 s after the last line of either, and a `server.say` 1 s after.
 
 [Limits](/plugins/limits) lists every rate.
