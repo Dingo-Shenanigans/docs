@@ -18,7 +18,7 @@ The folder picker and File Explorer are windows of Windows' own, in front of the
 
 ### `reskate.videos.list()`
 
-The game's exported videos, newest first.
+The game's exported videos, newest first. The folder is read at most twice a second: a call in between gives the last list again, so there is no point asking every tick.
 
 <ResponseField name="videos" type="table">A list of at most 500 tables, the newest first: `name` (the file's name), `bytes`, `written` (when it was last written, in seconds since 1970) and `ready` (true once the game has let it go, false while the game is still writing or finishing it). A video being moved is not ready either.</ResponseField>
 
