@@ -65,6 +65,8 @@ Moves one of the game's videos into the plugin's folder, away from the game's th
 
 How a move works: on the same drive the video is renamed, so it is whole under its name or not there at all. To another drive it is copied to `<name>.part` in the folder, written through to the disk, renamed to its name, and only then is the game's file deleted; a game closed, or the power cut, in the middle leaves a `.part` file and never a half-written video under a real name, and ReSkate removes the `.part` the next time it starts. A name already taken in the folder gets ` (2)`, ` (3)` and so on.
 
+A move waits for a program that has the file open for a moment (an antivirus, a search indexer) for a second or so before it gives up, and for the start-up cleanup of the `.part` files for 30 seconds at most.
+
 ```lua
 local ok, why = reskate.videos.move(video.name)
 if not ok then reskate.ui.toast("Not moved: " .. why, "warn") end
@@ -75,8 +77,6 @@ if not ok then reskate.ui.toast("Not moved: " .. why, "warn") end
 How the plugin's moves ended since it last asked. Each is said once. At most 64 are kept between two asks, and later ones are dropped. When the plugin stops, the ones it had not asked for are let go; a move still under way then adds its own, for when the plugin runs again.
 
 <ResponseField name="moves" type="table">A list of tables: `name` (the video's name), `to` (its name in the folder, when it is there) and `why` (what went wrong). One of the two, or both: with both, the video was copied to the folder but the game's file could not be deleted, so the game still lists it, and moving it again would make a ` (2)` copy.</ResponseField>
-
-A move waits for a program that has the file open for a moment (an antivirus, a search indexer) for a second or so before it gives up, and for the start-up cleanup of the `.part` files for 30 seconds at most.
 
 ```lua
 for _, move in reskate.videos.moved() do
