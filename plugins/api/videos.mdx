@@ -10,7 +10,7 @@ description: "reskate.videos: the videos the replay editor exports, listed by na
 - A video is named by its file's name alone: `skate-2026-11-20_17-50-05.mp4`. A plugin never has a path, not the game's folder's and not the folder the player picked. Of that folder it is told the name alone (`Clips`), and for the player's own user folder only `your user folder`. The name of a folder is still what the player called it, which can say something of them (a OneDrive folder's names its organisation).
 - It reads and writes no file of the player's: ReSkate moves the video, and the plugin learns how it went.
 - The game's videos are the ones under the local app data ReSkate gives the game. A launch with `--dev-data-root` sees that root's videos, never the player's own.
-- The folder the player picked is kept for the plugin by ReSkate, across runs, in `plugin_video_folders.json` beside the plugin approvals, until the plugin forgets it.
+- The folder the player picked is kept for the plugin by ReSkate, across runs, in `plugin_video_folders.json` beside the plugin approvals, until the plugin forgets it. It is kept for the plugin's files as they were when the player picked it, as the plugin's approval is: once they change (an update), or another plugin is installed under the same folder name, the plugin has no folder until the player picks one again. In developer mode the folder follows the plugin's files, as its approval does.
 
 ## Windows over the game
 
@@ -32,7 +32,7 @@ end
 
 The folder the player picked for this plugin's videos, to show.
 
-<ResponseField name="name" type="string or nil">The folder's own name (`Clips`), a drive for a drive's root (`D:`), or `your user folder` for the player's user folder. `nil` while the player has picked none.</ResponseField>
+<ResponseField name="name" type="string or nil">The folder's own name (`Clips`), a drive for a drive's root (`D:`), or `your user folder` for the player's user folder. `nil` while the player has picked none for the plugin's files as they are (after an update the player picks again).</ResponseField>
 
 ### `reskate.videos.pick_folder(title)`
 
