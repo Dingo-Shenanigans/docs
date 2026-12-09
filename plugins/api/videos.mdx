@@ -38,7 +38,7 @@ The folder the player picked for this plugin's videos, to show.
 
 Opens Windows' folder picker over the game. The folder the player picks becomes this plugin's; closing the picker without picking leaves things as they were.
 
-<ParamField path="title" type="string" default="&quot;Where your videos go&quot;">The picker's title, at most 120 characters.</ParamField>
+<ParamField path="title" type="string" default="&quot;Where your videos go&quot;">The picker's title, at most 120 bytes of UTF-8 (a character past ASCII takes 2 to 4). A longer one raises an error.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the picker opened. The pick itself comes later: ask `reskate.videos.folder()` afterwards.</ResponseField>
 <ResponseField name="why" type="string">With `false`: `"a folder picker is open already"`, `"the folder picker opens again 5 seconds after it closed"` or `"the folder picker could not open"`.</ResponseField>
@@ -58,7 +58,7 @@ Opens File Explorer on the plugin's folder, or on the game's Videos folder while
 
 Moves one of the game's videos into the plugin's folder, away from the game's thread. `reskate.videos.moved()` says how it went.
 
-<ParamField path="name" type="string" required>A name `reskate.videos.list()` gave, of a video that is ready. A file's name alone, UTF-8, at most 260 characters.</ParamField>
+<ParamField path="name" type="string" required>A name `reskate.videos.list()` gave, of a video that is ready. A file's name alone, UTF-8, at most 260 bytes. A longer one raises an error.</ParamField>
 
 <ResponseField name="ok" type="boolean">True when the move started.</ResponseField>
 <ResponseField name="why" type="string">With `false`: `"a video is named by its file's name"`, `"the player has picked no folder for its videos (reskate.videos.pick_folder)"`, `"the game has no videos folder"`, `"the game has no such video"`, `"the game is still writing it"`, `"it is being moved already"` or `"the move could not start"`.</ResponseField>
