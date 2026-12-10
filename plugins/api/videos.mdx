@@ -1,0 +1,91 @@
+---
+title: "Videos"
+description: "reskate.videos: the videos the replay editor exports, listed by name and moved into a folder the player picks."
+---
+
+`reskate.videos` is for a plugin that files the videos the player exports from the replay editor: it lists them by name, asks the player for a folder with Windows' folder picker, moves videos there and says how each move went, and opens File Explorer on the folder. Every function needs the `videos` [permission](/plugins/permissions), and a client-only plugin (the manifest's `side` is `"client"`): a plugin of side `"server"` or `"both"` runs on a lobby's host too, and its copy there is refused with an error. Calling a function without the permission raises an error.
+
+## What a plugin sees
+
+- A video is named by its file's name alone: `skate-2026-11-20_17-50-05.mp4`. A plugin never has a path, not the game's folder's and not the folder the player picked. Of that folder it is told the name alone (`Clips`), and for the player's own user folder only `your user folder`. The name of a folder is still what the player called it, which can say something of them (a OneDrive folder's names its organisation).
+- It reads and writes no file of the player's: ReSkate moves the video, and the plugin learns how it went.
+- The game's videos are the ones under the local app data ReSkate gives the game. A launch with `--dev-data-root` sees that root's videos, never the player's own.
+- The folder the player picked is kept for the plugin by ReSkate, across runs, in `plugin_video_folders.json` beside the plugin approvals, until the plugin forgets it. It is kept for the plugin's files as they were when the player picked it, as the plugin's approval is: once they change (an update), or another plugin is installed under the same folder name, the plugin has no folder until the player picks one again. In [developer mode](/plugins/overview#turning-a-plugin-on) the folder follows the plugin's files, as its approval does.
+
+## Windows over the game
+
+The folder picker and File Explorer are windows of Windows' own, in front of the game. One folder picker is open at a time, any plugin's, and a plugin's next one opens no sooner than 5 seconds after its last one closed, however long that one was open. File Explorer opens for a plugin at most once every 5 seconds.
+
+### `reskate.videos.list()`
+
+The game's exported videos, newest first. The folder is read at most twice a second: a call in between gives the last list again, so there is no point asking every tick.
+
+<ResponseField name="videos" type="table">A list of at most 500 tables, the newest first: `name` (the file's name), `bytes`, `written` (when it was last written, in seconds since 1970) and `ready` (true once the game has let it go, false while the game is still writing or finishing it). A video being moved is not ready either.</ResponseField>
+
+```lua
+for _, video in reskate.videos.list() do
+    if video.ready then reskate.log(video.name .. " " .. math.floor(video.bytes / 1e6) .. " MB") end
+end
+```
+
+### `reskate.videos.folder()`
+
+The folder the player picked for this plugin's videos, to show.
+
+<ResponseField name="name" type="string or nil">The folder's own name (`Clips`), a drive for a drive's root (`D:`), or `your user folder` for the player's user folder. `nil` while the player has picked none for the plugin's files as they are (after an update the player picks again).</ResponseField>
+
+### `reskate.videos.pick_folder(title)`
+
+Opens Windows' folder picker over the game. The folder the player picks becomes this plugin's; closing the picker without picking leaves things as they were.
+
+<ParamField path="title" type="string" default="&quot;Where your videos go&quot;">The picker's title, at most 120 bytes of UTF-8 (a character past ASCII takes 2 to 4). A longer one raises an error.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when the picker opened. The pick itself comes later: ask `reskate.videos.folder()` afterwards.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"a folder picker is open already"`, `"the folder picker opens again 5 seconds after it closed"` or `"the folder picker could not open"`.</ResponseField>
+
+### `reskate.videos.forget_folder()`
+
+Forgets the folder: videos stay where the game puts them until the player picks another.
+
+### `reskate.videos.open_folder()`
+
+Opens File Explorer on the plugin's folder, or on the game's Videos folder while the player has picked none.
+
+<ResponseField name="ok" type="boolean">True when it opened.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"File Explorer opens once every 5 seconds"`, `"there is no folder to open"` or `"File Explorer could not be opened"`.</ResponseField>
+
+### `reskate.videos.move(name)`
+
+Moves one of the game's videos into the plugin's folder, away from the game's thread. `reskate.videos.moved()` says how it went.
+
+<ParamField path="name" type="string" required>A name `reskate.videos.list()` gave, of a video that is ready. A file's name alone, UTF-8, at most 260 bytes. A longer one raises an error.</ParamField>
+
+<ResponseField name="ok" type="boolean">True when the move started.</ResponseField>
+<ResponseField name="why" type="string">With `false`: `"a video is named by its file's name"`, `"the player has picked no folder for its videos (reskate.videos.pick_folder)"`, `"the game has no videos folder"`, `"the game has no such video"`, `"the game is still writing it"`, `"it is being moved already"` or `"the move could not start"`.</ResponseField>
+
+How a move works: on the same drive the video is renamed, so it is whole under its name or not there at all. To another drive it is copied to `<name>.part` in the folder, written through to the disk, renamed to its name, and only then is the game's file deleted; a game closed, or the power cut, in the middle leaves a `.part` file and never a half-written video under a real name, and ReSkate removes the `.part` the next time it starts. A name already taken in the folder gets ` (2)`, ` (3)` and so on.
+
+A move waits for a program that has the file open for a moment (an antivirus, a search indexer) for a second or so before it gives up, and for the start-up cleanup of the `.part` files for 30 seconds at most.
+
+```lua
+local newest = reskate.videos.list()[1]
+if newest and newest.ready then
+    local ok, why = reskate.videos.move(newest.name)
+    if not ok then reskate.log("Not moved: " .. why, "warn") end
+end
+```
+
+### `reskate.videos.moved()`
+
+How the plugin's moves ended since it last asked. Each is said once. At most 64 are kept between two asks, and later ones are dropped. When the plugin stops, the ones it had not asked for are let go; a move still under way then adds its own, for when the plugin runs again.
+
+<ResponseField name="moves" type="table">A list of tables: `name` (the video's name), `to` (its name in the folder, when it is there) and `why` (what went wrong). One of the two, or both: with both, the video was copied to the folder but the game's file could not be deleted, so the game still lists it, and moving it again would make a ` (2)` copy.</ResponseField>
+
+```lua
+for _, move in reskate.videos.moved() do
+    if move.why then reskate.log(move.name .. ": " .. move.why, "warn")
+    else reskate.log(move.name .. " is now " .. move.to) end
+end
+```
+
+<Note>Every function needs the `videos` permission and a client-only plugin.</Note>

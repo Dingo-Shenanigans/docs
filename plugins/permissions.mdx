@@ -132,6 +132,7 @@ Every plugin has these without asking:
 | `mods.read` | [`reskate.mods.installed`, `list`, `item_origins`, `content`, `read_content`](/plugins/api/mods): which mods are installed and which mod an item comes from, and the files they ship in the folders your manifest's `content` names (on a dedicated server, `content` and `read_content` read the server's `Mods`) | Nothing. |
 | `variants` | [`reskate.package.choose`](/plugins/api/package#variants) (`reskate.package.variants` needs no permission) | Nothing: it chooses which of its own mod's variants your game loads. |
 | `game.speed` | [`reskate.time.slow`, `reskate.time.speed`](/plugins/api/time) | Nothing: slow motion is refused in a multiplayer session. |
+| `videos` | [`reskate.videos.list`, `folder`, `pick_folder`, `forget_folder`, `open_folder`, `move`, `moved`](/plugins/api/videos), in a client-only plugin | Nothing: it lists the videos you export, and moves them into a folder you pick on your PC. The player is told the plugin sees that folder's name. |
 | `replay` | No function or event yet. | Nothing. The manifest accepts it, so a plugin written for a later ReSkate loads. |
 
 <Warning>

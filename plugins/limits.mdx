@@ -234,6 +234,8 @@ These return `false` and a reason, and raise nothing. Check the result.
 | `reskate.animation.preload`, `reskate.audio.preload` | 8 waiting at once, together | `it reads 8 clips and sounds already` |
 | `reskate.ui.toast` | 3 in 5 s | returns `false` alone |
 | `reskate.audio.play_ui` | 10 a second | returns `false` alone |
+| `reskate.videos.pick_folder` | one folder picker open at a time, every plugin's counted; a plugin's next one 5 s after its last one closed | `a folder picker is open already`, `the folder picker opens again 5 seconds after it closed` |
+| `reskate.videos.open_folder` | 1 every 5 s | `File Explorer opens once every 5 seconds` |
 
 ## Limits on what a plugin draws and sends
 
